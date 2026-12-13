@@ -17,11 +17,25 @@ func startArgs(ctx context.Context, args []string) ([]string, error) {
 	if len(args) == 1 {
 		args = []string{"start", "auto", "auto"}
 	}
-	if len(args) != 3 {
+	if len(args) != 3 && len(args) != 5 {
 		return nil, rejected
 	}
-	for _, v := range args[1:] {
+	for _, v := range args[1:3] {
 		if v != "auto" && v != "on" && v != "off" {
+			return nil, rejected
+		}
+	}
+	args = append([]string(nil), args...)
+	if len(args) == 3 {
+		args = append(args, "CLI 指定", "CLI 指定")
+		for i, v := range args[1:3] {
+			if v == "auto" {
+				args[i+3] = "既定を維持"
+			}
+		}
+	}
+	for _, reason := range args[3:] {
+		if strings.TrimSpace(reason) == "" || strings.ContainsAny(reason, "\r\n") {
 			return nil, rejected
 		}
 	}
@@ -40,7 +54,7 @@ func startArgs(ctx context.Context, args []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return resolve(args[1], args[2], soul)
+	return resolve(args, soul)
 }
 
 type identity struct{ ID, Name string }
@@ -112,7 +126,7 @@ func readRegular(path string) (string, error) {
 	return string(b), nil
 }
 
-func resolve(proto, pr, soul string) ([]string, error) {
+func resolve(args []string, soul string) ([]string, error) {
 	defaults := map[string]string{}
 	for _, line := range strings.Split(soul, "\n") {
 		line = strings.TrimSpace(line)
@@ -129,14 +143,17 @@ func resolve(proto, pr, soul string) ([]string, error) {
 		}
 		defaults[key] = value
 	}
-	choose := func(task, key, fallback string) string {
-		if task != "auto" {
-			return task
+	for i, key := range []string{"pstack-orca.proto", "pstack-orca.pr"} {
+		if args[i+1] != "auto" {
+			continue
 		}
 		if v := defaults[key]; v != "" {
-			return v
+			args[i+1] = v
+			args[i+3] += " (SOUL.md)"
+		} else {
+			args[i+1] = "on"
+			args[i+3] += " (システム既定)"
 		}
-		return fallback
 	}
-	return []string{"start", choose(proto, "pstack-orca.proto", "on"), choose(pr, "pstack-orca.pr", "off")}, nil
+	return args, nil
 }

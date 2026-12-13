@@ -30,6 +30,8 @@ type event struct {
 type card struct{ Target, Revision, Question, Reply string }
 type record struct {
 	Proto, PR        bool
+	ProtoReason      string `json:",omitempty"`
+	PRReason         string `json:",omitempty"`
 	Stop, Finished   string
 	Wait, Permission string
 	Claims, Used     []string
@@ -72,15 +74,18 @@ func transition(i item, events []event, args []string) (string, error) {
 	op := args[0]
 	var s record
 	if op == "start" {
-		if exists || len(args) != 3 {
+		if exists || (len(args) != 3 && len(args) != 5) {
 			return "", rejected
 		}
-		for _, v := range args[1:] {
+		for _, v := range args[1:3] {
 			if v != "on" && v != "off" {
 				return "", rejected
 			}
 		}
 		s = record{Proto: args[1] == "on", PR: args[2] == "on", Cards: map[string]card{}, Returned: map[string]card{}}
+		if len(args) == 5 {
+			s.ProtoReason, s.PRReason = args[3], args[4]
+		}
 	} else {
 		if !exists || json.Unmarshal([]byte(raw), &s) != nil || s.Cards == nil || s.Returned == nil || s.Finished != "" || len(args) < 2 {
 			return "", rejected

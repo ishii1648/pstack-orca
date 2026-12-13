@@ -50,9 +50,19 @@ if run_bridge 1 1 start >/dev/null 2>&1; then exit 1; fi
 printf '%s\n' pstack-orca.pr=on pstack-orca.pr=off >"$soul"
 if run_bridge 1 1 start auto auto >/dev/null 2>&1; then exit 1; fi
 cmp "$tmp/original" "$FAKE_ITEM"
+echo 'Ordinary Bot policy' >"$soul"
+run_bridge 1 1 start >/dev/null
+python3 - "$FAKE_ITEM" <<'PYTEST'
+import json,sys
+r=json.loads(json.load(open(sys.argv[1]))["description"].split("pstack-orca/v1 ")[1])
+assert r["Proto"] is True and r["PR"] is True
+assert all("システム既定" in r[k] for k in ("ProtoReason","PRReason"))
+PYTEST
+if run_bridge 1 2 finish v1 >/dev/null 2>&1; then exit 1; fi
+cp "$tmp/original" "$FAKE_ITEM"
 printf '%s\n' pstack-orca.proto=off pstack-orca.pr=on >"$soul"
 cp "$soul" "$tmp/before"
-run_bridge 1 1 start auto off >/dev/null
+run_bridge 1 1 start auto off "no prototype preference" "local only" >/dev/null
 cmp "$soul" "$tmp/before"
 printf '%s\n' pstack-orca.proto=on pstack-orca.pr=on >"$soul"
 cp "$soul" "$tmp/before"
@@ -73,6 +83,8 @@ item = json.load(open(sys.argv[1]))
 assert item["status"] == "done" and item["version"] == 4
 record = json.loads(item["description"].split("pstack-orca/v1 ")[1])
 assert record["Proto"] is False and record["PR"] is False
+assert record["ProtoReason"] == "no prototype preference (SOUL.md)"
+assert record["PRReason"] == "local only"
 assert record["Claims"] == ["edit"] and record["Finished"] == "v1"
 print("fixture: one claim, replay rejected, closed once")
 PY
