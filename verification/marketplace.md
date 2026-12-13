@@ -8,14 +8,21 @@
 
 ## 再検証
 
-- `go test -count=1 ./...` で任意の Bot 初期設定を確認する。プラグインは初期設定 CLI に依存しない。
-- `GOWORK=off go -C plugins/pstack-orca test -count=1 ./...` で配布単位の状態遷移を検査する。導入後は同じコマンドのパスをプラグインのキャッシュに替える。
+- `verification/claude-install.sh 新しい絶対パス` で macOS arm64 の Claude Code を隔離し、公式導入、実 Release のダウンロード、SHA-256、形式、版、模擬 Item の競合処理を確認する。Go と Codex は PATH に含めない。
+- 開発時はリポジトリ直下で `go test -count=1 ./...` を実行する。導入版での設定試験では PSTACK_ORCA_TEST_ROOT にプラグインの絶対パス、PSTACK_ORCA_TEST_BIN に実行ファイルの絶対パスを指定する。Bot 一覧、カード、作成通知、SOUL.md はテスト用データを使う。
 - `verification/upstream.sh /path/to/cursor/plugins [導入先]` は d618077ddf2fa8e8f35e0616b18c8692677a4efb の pstack 0.15.51 を展開し、skills、agents、docs、README.md、MIT LICENSE の全内容と実行ビットを比較する。上流の実装差分はない。配布元のマニフェスト、ロゴ、Git 設定、別製品の自動化は対象外。
-- `skills/poteto-mode/SKILL.md` は一つだけ公開する入口。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
+- `skills/setup-project-bot/SKILL.md` が設定を担当し、同梱の `skills/poteto-mode/SKILL.md` を参照する。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用に本人回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
-## 配布と実行の記録
+## 0.2.0 の実行記録
+
+- [通常版 v0.2.0](https://github.com/ishii1648/pstack-orca/releases/tag/v0.2.0) と [release 実行](https://github.com/ishii1648/pstack-orca/actions/runs/49141878780) の対象は `cf3a894f6fd59d4183da36e5fe0024de65bdb19fca2bf5813130beabd756c761`。actionlint とローカルでの引数照合後に公開した。ビルドと両ファイルの添付は Actions で成功した。手動添付なし。
+- README の両章で同じ取得手順を使う。実ファイルの SHA-256 は `b32c089ecff5418fdcc290957cccf1b00bda2c6ac3a8ab4fb3b3c7dc79d5599e`。添付チェックサムと GitHub の digest に一致。実体は Mach-O arm64、権限 755。Go のない PATH で version が 0.2.0、bridge の模擬試験が成功。別途 go version -m で対象 SHA と vcs.modified=false を確認し、配布バイナリで設定の回帰試験に合格した。
+- 公開直前の 4917f6e から変わったのは README と workflow のみ。Claude Code の隔離導入版を認証済み CLI に --plugin-dir で渡し、/pstack-orca:setup-project-bot と /pstack-orca:poteto-mode を別々に読取実行した。両方が同じプラグインの Skill として列挙された。
+- 既存の専用 Claude Home は 4917f6e の同梱入口を絶対パスで参照し、事前ビルド済みの CLI で既存 Bot の init が review を返した。設定は未適用。Item 109 は両 Gate オフ、読取調査、予約なし、v5 done。実 Home でのスラッシュ起動、新規カードの本人確定、実 Bot への設定適用と作成後の連続実行は未確認。Codex は今回の実機試験対象外。
+
+## 旧版 0.1 系の配布と実行の記録
 
 2026-12-14 JST。対象は db78e0f の要件。途中の依頼変更で今回の実機 E2E は Claude Code のみ。両製品の受入完了とは判定しない。Orca 1.4.309、Claude Code 2.1.346、Go 1.22.2 を使用した。
 
@@ -26,7 +33,7 @@
 |Orca 実機|専用 Home は claude。worker-show の provider と startOptions.agent も claude。個別の plugin-dir を指定できないため、Home では同じキャッシュの入口を絶対パスで読み、Worker の先頭指示も同じ版の worker.md を参照した。共有設定を変えていない。Home でのスラッシュ起動、マシン全体からの他製品排除、すべての既存 Skill の不可視性は未確認。|
 |Codex 回帰|範囲変更前の 0.1.0、5c38dac、CLI 0.177.3 で隔離した marketplace add、plugin add、enabled=true、読取専用の $poteto-mode 呼出を確認。0.1.2 は両マニフェストの版、配布先、共通コードを照合した。Codex の実機 E2E は未実施。|
 
-再現する場合は `verification/claude-install.sh 新しい絶対パス` で隔離導入する。出力末尾が ROOT。テスト用の認証済み CLI では次を使う。認証情報をコピーしない。
+次の ROOT には対象版の導入先を指定する。テスト用の認証済み CLI では次を使う。認証情報をコピーしない。
 
 ```sh
 claude -p --no-session-persistence --setting-sources project,local --strict-mcp-config \
@@ -50,7 +57,7 @@ claude -p --no-session-persistence --setting-sources project,local --strict-mcp-
 
 ### 模擬試験と残る確認
 
-- `verification/bridge-cli.sh "$ROOT"` は導入版のコマンドにローカルの模擬 Item を接続する。同じ版からの同時予約は一方だけ成功し、再送を拒否して一度だけ完了した。
+- `verification/bridge-cli.sh "$BIN"` は導入版のコマンドにローカルの模擬 Item を接続する。同じ版からの同時予約は一方だけ成功し、再送を拒否して一度だけ完了した。
 - pkg/bridge の Go 試験で両 Gate の全組み合わせ、開始時設定の固定、提示順、差戻しと旧版拒否、試作変更時の後続失効、本人操作、待機解除の重複、停止中の通知拒否を確認した。実際の本人回答や実 PR は使っていない。
 - 本人 Gate の差戻し・再提示・承認、本人操作、待機イベントによる自動復帰、停止後の本人解除、中断して起動結果が不明な場合の復旧は実機未確認。失敗・中止の終了処理も実機未確認。両 Gate オフでの成功はこれらを証明しない。
 - Cursor 専用の control-cli と deslop は利用できなかった。実 CLI、差分、go test、go vet で検証した。別ベンダーによる監査や Cursor 固有機能を実行したとは判定しない。
