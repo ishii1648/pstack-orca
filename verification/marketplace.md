@@ -15,6 +15,15 @@
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用にオーナーの回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
+## 0.4.0 開発版の確認（89f12ef）
+
+- 既存の Orca Bot 用に poteto-mode のみ配布。両マニフェストを照合し、旧 Skill と設定パッケージの不在、旧 CLI 入口3件の拒否を確認した。上流原文は不変。
+- go test -count=1 ./...、go vet ./...、actionlint、macOS arm64 ビルドと version に合格。模擬 Bot で未指定時の値、項目別の明示指定、重複・不正・旧管理区間・Bot 特定不能時の拒否を検査した。開始後に既定値を変えても選択は変わらず、各操作前後の SOUL.md はバイト単位で一致した。
+- Claude Code 2.1.346 の隔離 HOME で公式 marketplace から導入した。89f12ef の配布元とキャッシュが一致し、0.4.0 が有効。認証済み CLI に当該キャッシュを --plugin-dir で渡し、/pstack-orca:poteto-mode を実行した。Orca の Bot 一覧、SOUL.md、Item は模擬。シェルは version と bridge 1 1 start auto off だけを許可し、引数記録用ラッパーから隔離した実 CLI を実行した。
+- 初回は PATH の変更を含む複合コマンドが拒否された。PATH 設定済みと明示した再試験では、リンク経由の配布文書の読取が拒否されたが、試作 off・PR on の SOUL.md と依頼の PR off から両方 false の Item v2 を確認した。続いて試験側で既定値を両方 on に変え、実 CLI で claim と finish を行い、保存値のまま v4 done になった。
+- 別ディレクトリからの読取拒否を受け、最終試験では隔離した作業ディレクトリの下に配布キャッシュを置いた。Claude Code が配布版 orca.md と上流 Skill を読み、同じ2コマンドを各1回実行した。全4操作の成功をログで照合し、新しい模擬 Item でも両方 false、SOUL.md 不変を確認した。
+- 実 Home・Worker の連携、実際のオーナーの判断、Codex 実機、Release 発行は今回の検証に含めない。
+
 ## 0.3.1 開発版の確認（3588ff6）
 
 - README の見出し順、共通手順と例の出現回数を照合し、CLI のコードブロックを一時 HOME で実行した。main の取得元と Claude Code の marketplace がともに 3588ff6、CLI と有効なプラグインがともに 0.3.1。通常シェルは Orca の一覧に自分を示す Bot がなく、作成前に拒否された。
