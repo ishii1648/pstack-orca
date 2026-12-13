@@ -15,9 +15,9 @@
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用にオーナーの回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
-## main の Bot 内限定作成（未リリース）
+## Bot 内限定作成（6183b18 の検証記録）
 
-- `go test -count=1 ./...`、`go vet ./...`、`verification/bridge-cli.sh` と `python3 verification/handoff.py /absolute/path/to/pstack-orca "$PWD/plugins/pstack-orca"` を使用。CLI は main のソースからビルドする。版表示だけでは公開版と区別できない。
+- `go test -count=1 ./...`、`go vet ./...`、`verification/bridge-cli.sh` と `python3 verification/handoff.py /absolute/path/to/pstack-orca "$PWD/plugins/pstack-orca"` を使用。検証時の CLI は 6183b18 からビルドし、版表示は公開版と同じ 0.7.0。
 - Orca 1.4.309 実機の通常シェル相当（ORCA_ 環境変数を除去）と Bot 外の Worker でローカル一覧取得だけを許可。7件の一覧から既存 ID を `PSTACK_ORCA_BOT` に設定しても終了値2、標準出力なし、標準エラーに既存 Home と `--repo` の案内。引き渡しディレクトリの有無と既存 JSON のハッシュは不変。
 - 模擬 Orca で Claude Code と Codex の各マニフェストを使用。通常シェルと通常 Project 相当で Bot 0・1・2件、環境変数の有無、不正引数と存在しない依頼ファイルを含め、一覧以外の呼び出しも新規記録もなし。Home では短縮・明示形式、両モード、初回受領、応答喪失、重複・並行実行、旧中継記録の保護を確認。実製品の Skill 起動、通常 Project チャットの実操作、実カード提示・作成・送信は未実施。
 

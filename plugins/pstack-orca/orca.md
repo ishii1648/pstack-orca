@@ -18,7 +18,7 @@
 
 ## Item と操作の照合
 
-Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.7.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
+Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.7.1 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
 
 1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
 2. 毎回 `orca bot item show N --json` でオーナーの指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。新規開始時だけ下記の「Human Gate の選択」に従う。開始済みなら Item の Proto、PR と理由を維持し、再開・続報・設定変更で選び直さない。旧 Item で理由がなくても保存値に従う。

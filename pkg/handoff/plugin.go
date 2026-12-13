@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const Version = "0.7.0"
+const Version = "0.7.1"
 
 func installedSkill(agent string) (string, error) {
 	if root := os.Getenv("PSTACK_ORCA_PLUGIN_ROOT"); root != "" {
