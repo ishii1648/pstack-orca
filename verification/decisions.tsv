@@ -8,3 +8,6 @@ ts	phase	decision	why	evidence	result
 2026-12-13T16:12:01Z	wait	単発通知後に登録IDとリンクの無効を照合する	通知直後は通常終了を拒否された	.agents/skills/project-bot/wait_status.py	91 e930 の後 e933 通常終了
 2026-12-13T16:12:01Z	paths	提示の対象と版を区切り込みで照合し一時ファイルの別表記は内容も検査する	92 の表記差と別名への部分一致を再現した	verification/e2e.py	test_path_binding 成功、本人判断なし
 2026-12-13T16:13:36Z	verify	親が対象版を独立照合した	担当交代と単発終了の実測と再生を区別する	verification/results.md	2f338bf ローカル12試験、89・90再生、91終了
+2026-12-13T16:19:55Z	start	前回 e1f435d までの判断を保持	ローカル実処理の中断復旧を確認する	e1f435d	再開
+2026-12-13T16:19:55Z	recovery	作成済みファイルの実体と版を照合して残件だけを実行する	起動の重複拒否だけでは実行結果が不明なため	.agents/skills/project-bot/local.py	初回は期限形式と試行IDの誤りで失敗し修正
+2026-12-13T16:19:55Z	verify	実際の子を終了させ作成回数を監査する	応答喪失と遅着に対する副作用を観測するため	verification/results.md	026e338 の中断8件と回帰12件が親の独立検証でも成功
