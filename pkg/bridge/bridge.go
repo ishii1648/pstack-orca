@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -14,6 +13,9 @@ import (
 )
 
 type item struct {
+	Owner struct{ BotID string }
+	Chat  struct{ Kind string }
+
 	Number, Version     int
 	Description, Status string
 }
@@ -237,11 +239,11 @@ func Run(args []string) error {
 		return rejected
 	}
 	ops := args[2:]
-	if ops[0] == "start" && !strings.Contains(view.Result.Item.Description, marker) {
-		ops, err = startArgs(view.Result.Item.Description, ops)
-		if err != nil {
-			return err
-		}
+	if ops[0] == "start" {
+		return rejected
+	}
+	if ops[0] == "note" || ops[0] == "review" {
+		return evidence(view.Result.Item, ops)
 	}
 	next, err := transition(view.Result.Item, view.Result.Events, ops)
 	if err != nil {
@@ -259,6 +261,11 @@ func Run(args []string) error {
 	if json.Unmarshal(raw, &result) != nil || !result.OK {
 		return rejected
 	}
-	fmt.Println(next)
-	return nil
+	_, encoded, _ := strings.Cut(next, marker)
+	var state record
+	if json.Unmarshal([]byte(encoded), &state) != nil {
+		return uncertain
+	}
+	state.ProtoReason, state.PRReason = "", ""
+	return json.NewEncoder(os.Stdout).Encode(state)
 }

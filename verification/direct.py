@@ -72,7 +72,7 @@ def mock():
             if "--status" in args:
                 item["status"] = value("--status")
             write(h / "items", items)
-        result = {"item": item, "events": []}
+        result = {"item": item, "events": read(h / "events") if (h / "events").exists() else []}
     elif args[:3] == ["bot", "item", "list"]:
         if os.getenv("DROP") == "lookup":
             sys.exit(1)
@@ -128,7 +128,9 @@ def verify(h, binary, agent):
         if fail:
             assert not r.stdout and r.stderr
             return r.stderr
-        return json.loads(r.stdout.split("\n\npstack-orca/v1 ")[-1])
+        if args[3:4] == ("review",):
+            return r.stdout
+        return json.loads(r.stdout)
 
     task = "  inspect 'orders' $(date)\nnext line\n"
     def begin(key, repo=None):
@@ -198,7 +200,17 @@ def verify(h, binary, agent):
     assert first["created"] and first["item"] == 1 and first["repo"] == str(h / "shop")
     state = first["state"]
     assert not state["Proto"] and not state["PR"]
-    assert "prototype" in state["ProtoReason"] and state["PRReason"] == "no PR"
+    assert "Reason" not in str(first) and "no PR" not in read(h / "items")[0]["description"]
+    gates, = run("history")
+    assert "prototype" in gates["ProtoReason"] and gates["PRReason"] == "no PR"
+    assert gates["Item"] == 1 and gates["Request"] == "one"
+    note = ["bridge", "1", "1", "note", "unit", "sha", "ms", "sensor", "positive", "verified"]
+    assert run(*note) and run(*note)
+    run(*note, "conflict", fail=True)
+    run(*note[:4], "bad", *note[5:-1], "password=fake", fail=True)
+    assert len(run("history")) == 2
+    assert "sensor" not in str(read(h / "items"))
+    run("bridge", "1", "1", "review", "proto", "url", "sha", "passed", "local", fail=True)
     body = json.loads(read(h / "items")[0]["description"].split("\n\npstack-orca/v1 ")[0])
     assert body["task"] == task and body["request"] == "one"
     cfg.write_text("invalid TOML")
@@ -211,6 +223,7 @@ def verify(h, binary, agent):
     second = h / "second"
     subprocess.run(["git", "init", "-q", second], check=True)
     run(*begin("one", second), fail=True)
+    assert run("history", "--repo", second) == []
     run("bridge", "1", "1", "claim", "check")
     run("bridge", "1", "2", "claim", "check", fail=True)
     run("bridge", "1", "2", "finish", "tested")
@@ -219,6 +232,36 @@ def verify(h, binary, agent):
     two = run(*begin("two", second), drop="add")
     assert not two["created"] and two["item"] == 2 and two["repo"] == str(second)
     assert not run(*begin("two"))["created"]
+    preview = ["bridge", "2", "1", "review", "proto", "url", "sha", "passed", "local"]
+    text = run(*preview)
+    assert text.startswith("proto\nurl\nsha\n") and "passed" in text and "local" in text
+    assert "no PR" not in text and "Reason" not in text
+    run(*preview[:-1], "choice?", fail=True)
+    events = [
+        dict(id="q1", actor={"kind":"bot"}, data={"ask":{"context":text}}),
+        dict(id="r1", actor={"kind":"owner"}, data={"answers":"q1","text":"差し戻す"}),
+    ]
+    write(h / "events", events)
+    run("bridge", "2", "1", "present", "proto", "url", "sha", "q1")
+    run("bridge", "2", "2", "answer", "proto", "r1")
+    preview[2] = "3"
+    run(*preview, fail=True)
+    run("bridge", "2", "3", "finish", "sha", fail=True)
+    run("bridge", "2", "3", "note", "fix", "sha2", "ms", "units", "device", "tested", "fixed label")
+    preview[6] = "sha2"
+    revised = run(*preview)
+    assert "sha2" in revised and "device" not in revised
+    events.extend([
+        dict(id="q2", actor={"kind":"bot"}, data={"ask":{"context":revised}}),
+        dict(id="r2", actor={"kind":"owner"}, data={"answers":"q2","text":"試作を承認"}),
+    ])
+    write(h / "events", events)
+    run("bridge", "2", "3", "present", "proto", "url", "sha2", "q2")
+    run("bridge", "2", "4", "answer", "proto", "r1", fail=True)
+    run("bridge", "2", "4", "answer", "proto", "r2")
+    run("bridge", "2", "5", "finish", "sha2")
+    assert any(n.get("Correction") == "fixed label" for n in run("history", "--repo", second))
+    assert all(n["Item"] == 1 for n in run("history"))
     run(*begin("unknown", second), drop="unknown", fail=True)
     run(*begin("unknown", second), fail=True)
     assert len(read(h / "items")) == 2

@@ -2,13 +2,10 @@ package bridge
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -75,16 +72,15 @@ func privateDirectory(root string) error {
 }
 
 type request struct {
-	Key  string `json:"request"`
-	Repo string `json:"repo"`
-	Task string `json:"task"`
+	Journal bool   `json:"journal,omitempty"`
+	Key     string `json:"request"`
+	Repo    string `json:"repo"`
+	Task    string `json:"task"`
 }
 
 type trackedItem struct {
 	item
 	Title string
-	Owner struct{ BotID string }
-	Chat  struct{ Kind string }
 }
 
 func homeBot() (bot, error) {
@@ -158,39 +154,19 @@ func lookup(botID, key string) (*trackedItem, error) {
 	}
 }
 
-// Keep only an opaque fence for a possibly lost add response. The Item is the
-// sole source of truth for task, target, decisions and execution state.
-func reserve(botID, key string) error {
-	home, err := os.UserHomeDir()
-	if err != nil || !filepath.IsAbs(home) {
-		return uncertain
-	}
-	root := filepath.Join(home, ".pstack-orca-requests")
-	if err = os.Mkdir(root, 0700); err != nil && !os.IsExist(err) {
-		return err
-	}
-	if err = privateDirectory(root); err != nil {
-		return err
-	}
-	dir, err := os.Open(root)
-	if err != nil {
-		return err
-	}
-	defer dir.Close()
-	name := fmt.Sprintf("%x", sha256.Sum256([]byte(botID+"\x00"+key)))
-	if err = os.Mkdir(filepath.Join(root, name), 0700); err != nil {
-		return uncertain
-	}
-	return dir.Sync()
-}
-
 func report(row *trackedItem, q request, created bool) error {
 	body, raw, ok := strings.Cut(row.Description, marker)
 	var saved request
 	var state record
-	if !ok || json.Unmarshal([]byte(body), &saved) != nil || saved.Key != q.Key || saved.Task != q.Task || saved.Repo == "" || (q.Repo != "" && q.Repo != saved.Repo) || json.Unmarshal([]byte(raw), &state) != nil || state.Cards == nil || state.Returned == nil || state.ProtoReason == "" || state.PRReason == "" {
+	if !ok || json.Unmarshal([]byte(body), &saved) != nil || saved.Key != q.Key || saved.Task != q.Task || saved.Repo == "" || (q.Repo != "" && q.Repo != saved.Repo) || json.Unmarshal([]byte(raw), &state) != nil || state.Cards == nil || state.Returned == nil {
 		return uncertain
 	}
+	if saved.Journal {
+		if err := attachGates(row.Owner.BotID, saved, row.Number, state); err != nil {
+			return err
+		}
+	}
+	state.ProtoReason, state.PRReason = "", ""
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"created": created, "item": row.Number, "version": row.Version, "status": row.Status,
 		"repo": saved.Repo, "request": saved.Key, "state": state,
@@ -205,7 +181,7 @@ func Begin(args []string) error {
 	if (len(args) != 6 && (len(args) != 8 || args[6] != "--repo")) || !idPattern.MatchString(args[0]) || strings.TrimSpace(args[1]) == "" || !utf8.ValidString(args[1]) {
 		return errors.New("usage: pstack-orca begin KEY TASK PROTO PR PROTO_REASON PR_REASON [--repo /absolute/git/root]")
 	}
-	q := request{Key: args[0], Task: args[1]}
+	q := request{Journal: true, Key: args[0], Task: args[1]}
 	if len(args) == 8 {
 		q.Repo, err = TargetRoot(args[7])
 		if err != nil {
@@ -233,11 +209,11 @@ func Begin(args []string) error {
 	if err != nil {
 		return err
 	}
-	description, err := transition(item{Description: string(body)}, nil, ops)
+	description, err := transition(item{Description: string(body)}, nil, ops[:3])
 	if err != nil {
 		return err
 	}
-	if err = reserve(self.ID, q.Key); err != nil {
+	if err = stageGates(self.ID, q, ops); err != nil {
 		return err
 	}
 	var reply struct{ Item trackedItem }

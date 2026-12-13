@@ -38,7 +38,7 @@ mkdir -p "$dir"
 echo '{"name":"Fixture","id":"one"}' > "$dir/bot.json"
 for cmd in init doctor; do
     if "$bin" "$cmd" >"$tmp/out" 2>&1; then exit 1; fi
-    grep -Fx 'usage: pstack-orca begin|bridge|version' "$tmp/out"
+    grep -Fx 'usage: pstack-orca begin|bridge|history|version' "$tmp/out"
 done
 echo '{"number":1,"status":"in_progress","version":1,"description":"search"}' >"$FAKE_ITEM"
 soul="$dir/SOUL.md"
@@ -63,17 +63,15 @@ printf '%s\n' '[human_gate]' 'prototype="false"' >"$cfg"
 if run_bridge 1 1 start --repo "$repo" on on >/dev/null 2>&1; then exit 1; fi
 cmp "$tmp/original" "$FAKE_ITEM"
 rm "$cfg"
-run_bridge 1 1 start --repo "$repo" >/dev/null
+# Seed an existing Item written by the previous version.
 python3 - "$FAKE_ITEM" <<'PYTEST'
 import json,sys
-r=json.loads(json.load(open(sys.argv[1]))["description"].split("pstack-orca/v1 ")[1])
-assert r["Proto"] is True and r["PR"] is True
-assert all("システム既定" in r[k] for k in ("ProtoReason","PRReason"))
+p=sys.argv[1]
+i=json.load(open(p))
+i["version"]=2
+i["description"]+="\n\npstack-orca/v1 "+json.dumps(dict(Proto=False,PR=False,Cards={},Returned={},ProtoReason="no prototype preference (.pstack-orca.toml [human_gate].prototype)",PRReason="local only"))
+json.dump(i,open(p,"w"))
 PYTEST
-if run_bridge 1 2 finish v1 >/dev/null 2>&1; then exit 1; fi
-cp "$tmp/original" "$FAKE_ITEM"
-printf '%s\n' '[human_gate]' prototype=false pr_open=true >"$cfg"
-run_bridge 1 1 start --repo "$repo" auto off "no prototype preference" "local only" >/dev/null
 echo 'invalid TOML' >"$cfg"
 if run_bridge 1 2 start --repo "$repo" auto auto >/dev/null 2>&1; then exit 1; fi
 run_bridge 1 2 claim edit >"$tmp/a" 2>/dev/null &
@@ -84,6 +82,7 @@ wins=0
 if wait "$a"; then wins=$((wins+1)); fi
 if wait "$b"; then wins=$((wins+1)); fi
 test "$wins" = 1
+if grep Reason "$tmp/a" "$tmp/b"; then exit 1; fi
 if run_bridge 1 3 claim edit >/dev/null 2>&1; then exit 1; fi
 run_bridge 1 3 finish v1 >/dev/null
 python3 - "$FAKE_ITEM" <<'PY'

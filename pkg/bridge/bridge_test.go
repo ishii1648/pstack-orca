@@ -112,13 +112,6 @@ func TestReturn(t *testing.T) {
 	}
 }
 
-func boolText(v bool) string {
-	if v {
-		return "on"
-	}
-	return "off"
-}
-
 func TestWakeAndPermission(t *testing.T) {
 	i := item{Number: 1, Status: "in_progress"}
 	q := event{ID: "auth", Actor: actor{"bot"}}
