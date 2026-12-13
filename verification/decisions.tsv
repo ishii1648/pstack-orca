@@ -14,3 +14,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T16:36:42Z	start	2026-12-13T15:49:16Z から 2026-12-13T16:19:55Z は前回分	Go 移行を区別する	task_387db911701f	ca2fd06
 2026-12-13T16:36:42Z	design	状態は構造体、入力イベントは追加属性と jobs の順を保存	全項目を固定すると過去の証拠と final 省略時の意味が失われる	journal.go	旧版の通常12件、中断8件、設定と失敗を確認
 2026-12-13T16:40:01Z	compare	旧版の起動先だけを一時コピーで Go に変更し、Python 専用監査をリンク数で代替	子プロセスと実ファイルで互換性を調べる	verification/results.md	通常12件、中断8件、設定と失敗が通過
+2026-12-13T16:45:25Z	review	新規 start で循環依存を拒否し過去の記録は読めるままにする	親が f391848 で待機理由のない保留を再現した	verification/e2e_test.go#TestCycle	修正前は失敗し修正後は非循環の共有依存を含めて成功

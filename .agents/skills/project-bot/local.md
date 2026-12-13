@@ -25,11 +25,11 @@ source と target は scope 直下のファイル名。出力先は未使用に�
 
 入力待ちが必要なら local の該当仕事に deadline を UNIX 秒で設定する。独立ジョブは処理完了後に確定結果を source に原子的に配置する。未取得のときは登録と解除条件を保存する。内容の一致を確認するまで出力しない。期限時に不一致なら保留する。期限指定がなければ入力不足は直ちに保留する。
 
-スキルのディレクトリで次を実行する。初回だけ設定ファイルを読み込む。
+PATH 上の CLI を使う。初回だけ設定ファイルを読み込む。
 
 ```sh
-python3 -B local.py "$STATE" --start "$REQUEST"
-python3 -B local.py "$STATE"
+pstack-orca local "$STATE" --start "$REQUEST"
+pstack-orca local "$STATE"
 ```
 
 ## 再開する

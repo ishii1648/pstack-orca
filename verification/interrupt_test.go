@@ -34,6 +34,7 @@ func local(t *testing.T) *localTrial {
 	write(filepath.Join(x.root, "source.go"), []byte(demo))
 	return &localTrial{x, filepath.Join(x.root, "config"), filepath.Join(x.root, "result.txt"), filepath.Join(x.root, "answer.txt"), r}
 }
+
 func (l *localTrial) child(args ...string) *exec.Cmd {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	c := exec.CommandContext(ctx, "pstack-orca", append([]string{"local", l.path}, args...)...)
@@ -45,6 +46,7 @@ func (l *localTrial) child(args ...string) *exec.Cmd {
 	})
 	return c
 }
+
 func (l *localTrial) start(bad bool) {
 	write(l.config, encode(l.r))
 	c := l.child("--start", l.config)
@@ -58,12 +60,15 @@ func (l *localTrial) start(bad bool) {
 		l.t.Fatal(err, string(b))
 	}
 }
+
 func (l *localTrial) resume() object {
 	b, err := l.child().Output()
 	must(err)
 	return decode(b)
 }
+
 func (l *localTrial) absent(p string) { _, err := os.Lstat(p); l.equal(os.IsNotExist(err), true) }
+
 func (l *localTrial) until(done func(object) bool) object {
 	limit := time.Now().Add(8 * time.Second)
 	for time.Now().Before(limit) {
@@ -76,6 +81,7 @@ func (l *localTrial) until(done func(object) bool) object {
 	l.t.Fatal("timed out waiting for effect")
 	return nil
 }
+
 func (l *localTrial) interrupt() os.FileInfo {
 	l.start(false)
 	r, w, err := os.Pipe()
@@ -111,6 +117,7 @@ func (l *localTrial) interrupt() os.FileInfo {
 	must(err)
 	return info
 }
+
 func (l *localTrial) wait() (*exec.Cmd, *bytes.Buffer, object) {
 	c := l.child()
 	out := new(bytes.Buffer)
@@ -119,12 +126,14 @@ func (l *localTrial) wait() (*exec.Cmd, *bytes.Buffer, object) {
 	s := l.until(func(s object) bool { return s["status"] == "waiting" })
 	return c, out, s
 }
+
 func (l *localTrial) external(a, b string) {
 	data := command(l.root, "go", "run", "demo.go", a, b)
 	temp := filepath.Join(l.root, "partial")
 	write(temp, []byte(data))
 	must(os.Rename(temp, l.source))
 }
+
 func TestKillAndResume(t *testing.T) {
 	l := local(t)
 	identity := l.interrupt()
@@ -166,6 +175,7 @@ func TestKillAndResume(t *testing.T) {
 		l.equal(int(info.Sys().(*syscall.Stat_t).Nlink), 2)
 	}
 }
+
 func TestRestartWait(t *testing.T) {
 	l := local(t)
 	l.start(false)
@@ -189,6 +199,7 @@ func TestRestartWait(t *testing.T) {
 	}
 	l.equal(ids, []any{reg, reg})
 }
+
 func TestStopWhileWaiting(t *testing.T) {
 	l := local(t)
 	l.start(false)
@@ -199,6 +210,7 @@ func TestStopWhileWaiting(t *testing.T) {
 	l.equal(decode(out.Bytes())["status"], "stopped")
 	l.absent(l.output)
 }
+
 func TestWrongResult(t *testing.T) {
 	l := local(t)
 	l.r.child("local").child("answer")["deadline"] = time.Now().Unix() - 1
@@ -209,12 +221,14 @@ func TestWrongResult(t *testing.T) {
 	l.equal(s.child("blocked")["answer"], "condition unconfirmed")
 	l.absent(l.output)
 }
+
 func TestGrant(t *testing.T) {
 	l := local(t)
 	l.r["forbid"] = []string{"create:demo.go"}
 	l.start(true)
 	l.absent(filepath.Join(l.root, "demo.go"))
 }
+
 func TestReplacedOutput(t *testing.T) {
 	for _, mode := range []string{"missing", "replaced", "changed", "symlink"} {
 		l := local(t)
@@ -238,6 +252,7 @@ func TestReplacedOutput(t *testing.T) {
 		l.equal(decode(read(l.path)).child("done")["trial"], nil)
 	}
 }
+
 func TestMissingSkill(t *testing.T) {
 	l := local(t)
 	l.r.child("local").child("trial")["requires"] = "skills/poteto-mode/SKILL.md"
@@ -250,6 +265,7 @@ func TestMissingSkill(t *testing.T) {
 	l.absent(filepath.Join(l.root, "demo.go"))
 	l.equal(s.child("done")["trial"], nil)
 }
+
 func TestNoMatchingPR(t *testing.T) {
 	l := local(t)
 	l.r["global_defaults"] = object{"pr": true}

@@ -41,6 +41,35 @@ func (s *state) plan() error {
 	}
 	return nil
 }
+
+func (s *state) validateDependencies() error {
+	visiting, checked := map[string]bool{}, map[string]bool{}
+	var visit func(string) error
+	visit = func(j string) error {
+		if visiting[j] {
+			return fmt.Errorf("cyclic dependency at job %q", j)
+		}
+		if checked[j] || s.jobs[j] == nil {
+			return nil
+		}
+		visiting[j] = true
+		for _, dep := range s.jobs[j] {
+			if err := visit(dep); err != nil {
+				return err
+			}
+		}
+		delete(visiting, j)
+		checked[j] = true
+		return nil
+	}
+	for _, j := range s.order {
+		if err := visit(j); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func start(e event) (*state, error) {
 	n, ok := e["item"].(json.Number)
 	id, err := n.Int64()
@@ -58,6 +87,14 @@ func start(e event) (*state, error) {
 	s := &state{Request: e, Status: "running", Gates: map[string]gate{}, Done: map[string]event{}, Blocked: map[string]any{}, Approved: map[string]event{}, Cards: map[string]event{}, Checks: map[string]event{}, Attempts: map[string]int{}}
 	if err := s.plan(); err != nil {
 		return nil, err
+	}
+	if err := s.validateDependencies(); err != nil {
+		return nil, err
+	}
+	if v, exists := e["prototype_only"]; exists {
+		if _, ok := v.(bool); !ok {
+			return nil, errors.New("prototype_only must be boolean")
+		}
 	}
 	s.Final = e.str("final")
 	if _, ok := e["final"]; !ok {
@@ -102,6 +139,7 @@ func start(e event) (*state, error) {
 func (s *state) closed() bool {
 	return s.Status == "success" || s.Status == "failed" || s.Status == "cancelled"
 }
+
 func (s *state) refresh() {
 	s.Needs = map[string]any{}
 	for _, g := range gates {
@@ -153,6 +191,7 @@ func (s *state) refresh() {
 		s.Status = "verify"
 	}
 }
+
 func (s *state) invalidate(g, job string) {
 	affected := map[string]bool{"pr": true}
 	if g == "proto" {

@@ -86,6 +86,7 @@ func TestDecisions(t *testing.T) {
 	x.equal(len(x.state.child("done")), 1)
 	x.ready("deliver", false)
 }
+
 func TestPermission(t *testing.T) {
 	for _, known := range []bool{false, true} {
 		x := newTrial(t)
@@ -110,6 +111,7 @@ func TestPermission(t *testing.T) {
 		}
 	}
 }
+
 func TestPathBinding(t *testing.T) {
 	dir, err := os.MkdirTemp("/tmp", "binding")
 	must(err)
@@ -136,6 +138,7 @@ func TestPathBinding(t *testing.T) {
 	x.ok("answer", a)
 	x.equal(x.state.child("approved").child("proto")["source"], "a")
 }
+
 func TestWaitStatus(t *testing.T) {
 	x := newTrial(t)
 	link := object{"kind": "automation", "ref": "w", "active": true}
@@ -158,4 +161,36 @@ func TestWaitStatus(t *testing.T) {
 	expect("unknown", 2, []object{link, link}, end)
 	delete(link, "active")
 	expect("unknown", 2, []object{link}, end)
+}
+
+func TestRevisionAndFinish(t *testing.T) {
+	for _, g := range []string{"pr", "proto"} {
+		x := newTrial(t)
+		x.start(object{"task": object{g: true}, "prototype_only": g == "proto", "jobs": object{"deliver": []string{g}}, "checks": []string{"sum", "diff"}})
+		p := card(g, "target", "old")
+		p["id"] = "q"
+		x.ok("present", p)
+		label := "試作を承認"
+		if g == "pr" {
+			label = "本成果物を承認"
+		}
+		x.reply("q", "a", "target old", label, "owner")
+		x.ok("answer", object{"actor": "owner", "gate": g, "target": "target", "revision": "old", "card": "q", "decision": "approve", "source": "a"})
+		x.work("deliver", "new")
+		c := check("new")
+		f := finish("new")
+		delete(c, "id")
+		delete(c, "at")
+		delete(f, "at")
+		x.ok("check", c)
+		x.reject("finish", f)
+		c["condition"] = "diff"
+		x.ok("check", c)
+		x.reject("finish", f)
+		x.ok("revise", object{"job": "deliver", "from_gate": g, "reason": "new revision"})
+		for _, key := range []string{"checks", "done", "approved", "cards"} {
+			x.equal(len(x.state.child(key)), 0)
+		}
+		x.ready("deliver", false)
+	}
 }

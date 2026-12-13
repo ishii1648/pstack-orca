@@ -16,7 +16,9 @@ import (
 type event map[string]any
 
 func (e event) str(key string) string { v, _ := e[key].(string); return v }
-func (e event) obj(key string) event  { v, _ := e[key].(map[string]any); return v }
+
+func (e event) obj(key string) event { v, _ := e[key].(map[string]any); return v }
+
 func (e event) fields(names string) bool {
 	for _, key := range strings.Fields(names) {
 		if strings.TrimSpace(e.str(key)) == "" {
@@ -25,6 +27,7 @@ func (e event) fields(names string) bool {
 	}
 	return true
 }
+
 func (e event) list(key string) ([]string, bool) {
 	a, ok := e[key].([]any)
 	out := []string{}
@@ -49,13 +52,11 @@ func (e *event) UnmarshalJSON(data []byte) error {
 		return errors.New("expected object")
 	}
 	if _, ok := m["jobs"]; ok {
-		var raw struct {
-			Jobs json.RawMessage `json:"jobs"`
-		}
+		var raw map[string]json.RawMessage
 		if err := json.Unmarshal(data, &raw); err != nil {
 			return err
 		}
-		m["jobs"] = raw.Jobs
+		m["jobs"] = raw["jobs"]
 	}
 	*e = m
 	return nil
@@ -65,6 +66,7 @@ type gate struct {
 	Enabled *bool  `json:"enabled"`
 	Source  string `json:"source"`
 }
+
 type state struct {
 	Request   event               `json:"request"`
 	Final     string              `json:"final"`
@@ -103,6 +105,7 @@ func lock(path string) (*os.File, error) {
 	}
 	return f, nil
 }
+
 func stage(dir, prefix string, data []byte) (string, error) {
 	f, err := os.CreateTemp(dir, prefix)
 	if err != nil {
@@ -121,6 +124,7 @@ func stage(dir, prefix string, data []byte) (string, error) {
 	}
 	return f.Name(), nil
 }
+
 func load(path string) (*state, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -172,9 +176,9 @@ func sameEvent(a, b event) bool {
 			continue
 		}
 		if k == "jobs" {
-			var x, y bytes.Buffer
+			var x, y map[string][]string
 			raw, ok := b[k].(json.RawMessage)
-			if !ok || json.Compact(&x, v.(json.RawMessage)) != nil || json.Compact(&y, raw) != nil || !bytes.Equal(x.Bytes(), y.Bytes()) {
+			if !ok || json.Unmarshal(v.(json.RawMessage), &x) != nil || json.Unmarshal(raw, &y) != nil || !reflect.DeepEqual(x, y) {
 				return false
 			}
 		} else if w, ok := b[k]; !ok || !reflect.DeepEqual(v, w) {

@@ -52,19 +52,23 @@ func newTrial(t *testing.T) *trial {
 	t.Setenv("FAKE_ITEM", filepath.Join(root, "item.json"))
 	return &trial{t: t, root: root, path: filepath.Join(root, "journal"), state: object{"seq": float64(0)}}
 }
+
 func (x *trial) equal(got, want any) {
 	x.t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		x.t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
 func (x *trial) fake(i object, rows ...object) {
 	i["number"] = 1
 	write(os.Getenv("FAKE_ITEM"), encode(object{"result": object{"item": i, "events": rows}}))
 }
+
 func (x *trial) reply(q, a, context, label, actor string) {
 	x.fake(object{}, object{"id": q, "actor": object{"kind": "bot"}, "data": object{"ask": object{"context": context}}}, object{"id": a, "actor": object{"kind": actor}, "data": object{"answers": q, "text": label}})
 }
+
 func (x *trial) run(op string, data object, reject bool) object {
 	x.t.Helper()
 	seq := x.state["seq"].(float64)
@@ -90,8 +94,11 @@ func (x *trial) run(op string, data object, reject bool) object {
 	x.state = decode(b)
 	return x.state
 }
+
 func (x *trial) ok(op string, e object) object { x.t.Helper(); return x.run(op, e, false) }
-func (x *trial) reject(op string, e object)    { x.t.Helper(); x.run(op, e, true) }
+
+func (x *trial) reject(op string, e object) { x.t.Helper(); x.run(op, e, true) }
+
 func (x *trial) start(extra object) {
 	r := request(1, x.root)
 	r["jobs"] = object{"research": []string{}, "edit": []string{"proto"}, "deliver": []string{"pr"}}
@@ -103,14 +110,17 @@ func (x *trial) start(extra object) {
 	}
 	x.ok("start", r)
 }
+
 func (x *trial) ready(j string, want bool) {
 	x.t.Helper()
 	x.equal(slices.Contains(x.state["ready"].([]any), any(j)), want)
 }
+
 func (x *trial) work(j, rev string) {
 	x.ok("claim", object{"job": j})
 	x.ok("report", object{"attempt": x.state["dispatch"], "revision": rev, "proof": report("test", "fix", rev, 0)["proof"]})
 }
+
 func (x *trial) release() {
 	x.fake(object{}, object{"id": "release", "actor": object{"kind": "owner"}, "data": object{"text": "停止解除 " + x.state.str("stop_id")}})
 	r := object{"actor": "owner", "source": "missing", "reconciliation": "confirmed"}
@@ -187,6 +197,7 @@ func TestMatrix(t *testing.T) {
 		}
 	}
 }
+
 func TestMismatchAndAlternative(t *testing.T) {
 	for _, known := range []bool{false, true} {
 		x := newTrial(t)
@@ -213,6 +224,7 @@ func TestMismatchAndAlternative(t *testing.T) {
 		}
 	}
 }
+
 func TestRecovery(t *testing.T) {
 	x := newTrial(t)
 	x.start(nil)
@@ -253,6 +265,7 @@ func TestRecovery(t *testing.T) {
 	x.ok("cancelled", object{"reason": "withdrawn", "unperformed": "prototype"})
 	x.equal(x.state["status"], "cancelled")
 }
+
 func TestConcurrency(t *testing.T) {
 	for _, same := range []bool{true, false} {
 		x := newTrial(t)
@@ -286,4 +299,28 @@ func TestConcurrency(t *testing.T) {
 		x.equal(dispatched, 1)
 		x.equal(rejected == 0, same)
 	}
+}
+
+func TestCycle(t *testing.T) {
+	x := newTrial(t)
+	r := request(1, x.root)
+	r["jobs"] = object{"a": []string{"b"}, "b": []string{"a"}, "fix": []string{}}
+	x.reject("start", r)
+	_, err := os.Lstat(x.path)
+	x.equal(os.IsNotExist(err), true)
+	r["jobs"] = object{"a": []string{"fix"}, "b": []string{"a", "fix"}, "fix": []string{}}
+	x.ok("start", r)
+	x.equal(x.state["ready"], []any{"fix"})
+}
+
+func TestEquivalentReplay(t *testing.T) {
+	x := newTrial(t)
+	r := request(1, x.root)
+	r["jobs"] = object{"a&b": []string{}, "fix": []string{"a&b"}}
+	x.ok("start", r)
+	c := exec.Command("pstack-orca", "event", x.path)
+	c.Stdin = strings.NewReader(strings.ReplaceAll(string(encode(r)), `\u0026`, "&"))
+	b, err := c.Output()
+	must(err)
+	x.equal(decode(b)["seq"], float64(1))
 }

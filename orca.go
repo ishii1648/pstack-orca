@@ -30,6 +30,7 @@ func item(number string) (event, error) {
 	}
 	return r, nil
 }
+
 func (s *state) events() (map[string]event, error) {
 	n, ok := s.Request["item"].(json.Number)
 	if !ok {
@@ -49,6 +50,7 @@ func (s *state) events() (map[string]event, error) {
 	}
 	return out, nil
 }
+
 func waitStatus(number, ref string) string {
 	if n, err := strconv.Atoi(number); err != nil || n <= 0 || ref == "" {
 		return "unknown"
@@ -127,6 +129,7 @@ func presented(context, target, rev string) bool {
 	b, err := os.Stat(target)
 	return err == nil && contains(alias) && os.SameFile(a, b)
 }
+
 func (s *state) owner(e event, question, label string, card event) error {
 	events, err := s.events()
 	if err != nil {
@@ -146,6 +149,7 @@ func (s *state) owner(e event, question, label string, card event) error {
 	}
 	return nil
 }
+
 func (s *state) present(g string, e event) error {
 	on := s.Gates[g].Enabled
 	if s.Active != nil || on == nil || !*on || g == "pr" && s.Needs["proto"] != nil {
@@ -171,6 +175,7 @@ func (s *state) present(g string, e event) error {
 	s.Cards[g] = e
 	return nil
 }
+
 func (s *state) answer(g string, e event) error {
 	c := s.Cards[g]
 	if c == nil || !e.fields("source") || s.Approved[g] != nil || e["actor"] != "owner" || c["id"] != e["card"] || c["target"] != e["target"] || c["revision"] != e["revision"] {

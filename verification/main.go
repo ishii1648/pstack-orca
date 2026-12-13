@@ -15,22 +15,31 @@ import (
 type object map[string]any
 
 func (o object) child(key string) object { return o[key].(map[string]any) }
-func (o object) str(key string) string   { return o[key].(string) }
+
+func (o object) str(key string) string { return o[key].(string) }
+
 func must(err error) {
 	if err != nil {
 		panic(err)
 	}
 }
+
 func require(ok bool, msg string) {
 	if !ok {
 		panic(msg)
 	}
 }
-func read(p string) []byte        { b, err := os.ReadFile(p); must(err); return b }
+
+func read(p string) []byte { b, err := os.ReadFile(p); must(err); return b }
+
 func write(p string, data []byte) { must(os.WriteFile(p, data, 0600)) }
-func encode(o any) []byte         { b, err := json.Marshal(o); must(err); return b }
-func decode(b []byte) object      { var o object; must(json.Unmarshal(b, &o)); return o }
-func digest(b []byte) string      { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
+func encode(o any) []byte { b, err := json.Marshal(o); must(err); return b }
+
+func decode(b []byte) object { var o object; must(json.Unmarshal(b, &o)); return o }
+
+func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
 func command(root string, argv ...string) string {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir = root
@@ -67,9 +76,11 @@ func fixture() string {
 	commit(root, "baseline")
 	return root
 }
+
 func commit(root, msg string) {
 	command(root, "git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgSign=false", "commit", "-qm", msg)
 }
+
 func localRequest(root string) string {
 	base := strings.TrimSpace(command(root, "git", "rev-parse", "HEAD"))
 	command(root, "git", "checkout", "-qb", "fix")
@@ -89,6 +100,7 @@ func item(n int) object {
 	require(r["number"] == float64(n), "wrong item")
 	return r
 }
+
 func file(root, name string) []byte {
 	path := filepath.Join(root, name)
 	st, err := os.Lstat(path)
@@ -96,6 +108,7 @@ func file(root, name string) []byte {
 	require(st.Mode().IsRegular(), "expected regular file")
 	return read(path)
 }
+
 func verifyFixture(root string, changed bool) string {
 	real, err := filepath.EvalSymlinks(root)
 	must(err)
@@ -115,6 +128,7 @@ func verifyFixture(root string, changed bool) string {
 	}
 	return digest([]byte(src))
 }
+
 func send(path string, o object) object {
 	c := exec.Command("pstack-orca", "event", path)
 	c.Stdin = bytes.NewReader(encode(o))
@@ -123,9 +137,11 @@ func send(path string, o object) object {
 	must(err)
 	return decode(b)
 }
+
 func request(n int, root string) object {
 	return object{"op": "start", "id": "intake", "at": 0, "item": n, "scope": root, "owner": "owner", "goal": "加算修正", "product": "calc.go", "allow": []string{"calc.go 編集"}, "forbid": []string{"外部操作"}, "checks": []string{"sum"}, "independent": true, "task": object{"proto": false, "pr": false}, "final": "fix", "jobs": object{"research": []string{}, "fix": []string{"research", "proto"}}}
 }
+
 func report(id, attempt, rev string, at int) object {
 	proof := object{"playbook": "Bug fix", "why": "誤演算", "source": id, "artifact": "calc.go", "steps": []string{"再現", "a + b", "go test exit 0"}}
 	if attempt == "first" {
@@ -135,12 +151,15 @@ func report(id, attempt, rev string, at int) object {
 	}
 	return object{"op": "report", "at": at, "id": id, "attempt": attempt, "revision": rev, "proof": proof}
 }
+
 func check(rev string) object {
 	return object{"op": "check", "id": "test", "at": 5, "condition": "sum", "revision": rev, "author": "worker", "verifier": "parent", "evidence": "go test exit 0 and diff", "passed": true}
 }
+
 func finish(rev string) object {
 	return object{"op": "finish", "id": "delivery", "at": 6, "revision": rev, "result": "calc.go", "unperformed": "外部操作なし", "safety": "diff only calc.go", "authorized": true, "safe": true}
 }
+
 func delivery(args []string) {
 	root, path := os.Getenv("ROOT"), os.Getenv("STATE")
 	n, err := strconv.Atoi(os.Getenv("ITEM"))
@@ -153,7 +172,7 @@ func delivery(args []string) {
 	}
 	post := func(e object) {
 		r := send(path, e)
-		fmt.Printf("seq=%.0f status=%s dispatch=%v\n", r["seq"], r["status"], r["dispatch"])
+		fmt.Printf("seq=%.0f status=%s dispatch=%s\n", r["seq"], r["status"], encode(r["dispatch"]))
 	}
 	switch args[0] {
 	case "start":
@@ -174,6 +193,7 @@ func delivery(args []string) {
 		panic("expected start, continue or finish")
 	}
 }
+
 func main() {
 	defer func() {
 		if err := recover(); err != nil {

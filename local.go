@@ -72,6 +72,7 @@ func (s *state) localPlan(path string) (map[string]delivery, error) {
 	}
 	return plan, nil
 }
+
 func matches(path, digest string) bool {
 	st, err := os.Lstat(path)
 	if err != nil || !st.Mode().IsRegular() {
@@ -80,6 +81,7 @@ func matches(path, digest string) bool {
 	data, err := os.ReadFile(path)
 	return err == nil && fmt.Sprintf("%x", sha256.Sum256(data)) == digest
 }
+
 func (d delivery) verify(name string) error {
 	a, err := os.Lstat(filepath.Join(filepath.Dir(d.target), name))
 	b, other := os.Lstat(d.target)
@@ -88,6 +90,7 @@ func (d delivery) verify(name string) error {
 	}
 	return nil
 }
+
 func deliver(path string) (response, error) {
 	for {
 		f, err := lock(path)
@@ -110,6 +113,7 @@ func deliver(path string) (response, error) {
 		}
 	}
 }
+
 func (s *state) write(path, op string, e event) error {
 	id := fmt.Sprintf("local-%d", s.Seq+1)
 	for _, old := range s.History {
@@ -126,6 +130,7 @@ func (s *state) write(path, op string, e event) error {
 	_, err := s.save(path, e)
 	return err
 }
+
 func (s *state) report(path string, d delivery, effect string) error {
 	a := s.Active
 	if err := d.verify(a.str("stage")); err != nil {
@@ -207,6 +212,7 @@ func (s *state) advance(path string) (bool, error) {
 	s.settled = !localWait
 	return localWait, nil
 }
+
 func (s *state) create(path, job string, d delivery) error {
 	if _, err := os.Lstat(d.target); !os.IsNotExist(err) {
 		return errors.New("output already exists or inaccessible")

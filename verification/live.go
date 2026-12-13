@@ -65,6 +65,7 @@ func recovery(n int, root, path string) {
 	require(post(finish(rev), "")["status"] == "success", "recovery")
 	fmt.Println("verified", n, old, rev)
 }
+
 func replay(path string) {
 	src := decode(read(path))
 	r := src.child("request")
@@ -136,6 +137,7 @@ func card(g, target, rev string) object {
 	}
 	return c
 }
+
 func owner(kind string, n int, q, reply, target string) {
 	require(filepath.IsAbs(target), "absolute path required")
 	dir, err := os.MkdirTemp("", "owner")

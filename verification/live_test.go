@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,12 +23,15 @@ func TestLegacyJournal(t *testing.T) {
 	x.equal(x.state.child("active")["id"], "once")
 	x = newTrial(t)
 	c := exec.Command("pstack-orca", "event", x.path)
-	c.Stdin = bytes.NewReader(bytes.Split(bytes.TrimPrefix(legacy, []byte(`{"request": `)), []byte(`, "final":`))[0])
+	var raw map[string]json.RawMessage
+	must(json.Unmarshal(legacy, &raw))
+	c.Stdin = bytes.NewReader(raw["request"])
 	b, err := c.Output()
 	must(err)
 	x.equal(decode(b)["final"], "a")
 	x.equal(decode(b)["ready"], []any{"z", "a"})
 }
+
 func TestFailure(t *testing.T) {
 	root := fixture()
 	defer os.RemoveAll(root)
@@ -55,6 +59,7 @@ func TestFailure(t *testing.T) {
 	x.ok("failed", object{"reason": "checks failed", "unperformed": "delivery"})
 	x.equal(x.state["status"], "failed")
 }
+
 func TestLiveHelpers(t *testing.T) {
 	x := newTrial(t)
 	root := fixture()

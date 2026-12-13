@@ -48,6 +48,7 @@ func run(args []string) (response, error) {
 	}
 	return response{}, usage
 }
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "wait-status" {
 		status := "unknown"
