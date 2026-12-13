@@ -1,3 +1,33 @@
+# Home 直接依頼の検証（094a15c、0.8.0-dev.2）
+
+macOS arm64、Go 1.22.2、Orca 1.4.309、Claude Code 2.1.346 で確認。以下の版と実行経路を区別する。v0.7.1 の配布物は変更していない。
+
+## 実際の導入と回帰試験
+
+- `verification/claude-install.sh 新規絶対パス` で HOME、CLAUDE_CONFIG_DIR、PATH を隔離し、Codex を含めず GitHub main の 094a15c から Claude Code に導入した。有効状態、プラグイン全体の一致、CLI ビルドと版、旧作成 Skill の不在を確認。ローカルの隔離導入でも同版を確認した。
+- `go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、actionlint、`verification/upstream.sh /path/to/cursor/plugins` が成功。上流原文と実行ビットは一致した。
+- `verification/bridge-cli.sh` と `python3 verification/direct.py CLI絶対パス` は実 CLI と模擬 Orca を使用。両製品相当で Home 外拒否、対象照合、重複・競合・応答喪失、TOML 変更後の再開、旧 Item 保護、対象別ログと再送、理由非表示、試作の差戻し・修正・再提示・旧回答拒否を確認。承認イベントは合成データ。Go で Gate 全組合せ、承認失効、停止・再開、待機・権限を検査した。
+
+## 既存 Claude Code Home での実測
+
+隔離したインストール先の Skill と CLI を絶対パスで指定した。Home 内でスラッシュコマンドの自動解決は試していない。
+
+- 0.8.0-dev の読取は Item 117 v4 Done、委譲なし。修正は Item 118 v7 Done、予約と Claude Worker が各1件。専用 Git fixture の重複を再現し、search.go だけを修正した。`verification/check-search.py` で dispatch 成功、Worker 入口、テスト不変、再テスト・vet・整形、完了時の SHA-256 を照合した。判断ログ追加前の試験である。
+- dev.1 の Item 119 は v4 Done、途中質問なし。理由は Item から分離できたが、最終返信に指標選択の説明が出た。dev.2 で通常の返信にも個別理由を添えない指示を追加した。
+- dev.2 の Item 120 は同じ Home と対象で前回の記録参照を明示して依頼した。119 の3記録と v4 Done を維持し、120 の記録で参照元と再評価、同一ファイルの SHA-256 を確認。120 は v4 Done、質問なし。最終返信は中央値 6 ms と最遅 999 ms の結果のみだった。
+
+## 実 Claude Code と模擬 Home
+
+隔離導入したプラグインを `--plugin-dir` で指定し、認証済み Claude Code の `--no-session-persistence` で `/pstack-orca:poteto-mode` を呼んだ。Orca は模擬 CLI に限定した。
+
+- dev.2 の試作は 1、10、4、6、999 ms の代表値を自由に選ぶ課題。試作 Gate のみ有効とし、履歴参照とプレビューまでを指定した。実際の review 出力は一行表示「処理時間の中央値 6 ms（5件）」、入力 SHA-256、検証結果、制約。最終返信ともに理由や質問集はなく、送信も承認もなし。Claude の追加の Git 呼出は許可範囲外で、入力のダイジェストで版を確認した。
+- 別セッション ID で同じ Git ルートの batch.txt（18、5、1、3、3、5、2 ms）の典型値と最遅値を依頼。依頼文には history も旧判断も含めなかった。CLI の記録は version → history → begin → note 2件 → history。模擬 Item 3 の記録には Item 1・2 の参照と新データの再計算があり、中央値 3 ms、最大 18 ms、入力 SHA-256 一致を独立確認した。途中質問や理由の表示はなし。送信禁止がローカル記録にも適用され、コメントと finish は未実施。模擬 Item 2・3 はそのまま維持した。
+- さらに別の新規セッションで外部送信を禁止し、模擬内に限り新規記録と完了を許可。履歴参照の指定なしで task4.txt（9、7、6、90、8 ms）の典型値と最速値を依頼。開始前の history、両 Gate off、模擬 Item 1〜3 への参照と再評価、結果の追記、コメントと finish を確認。模擬 Item 4 は v3 Done、中央値 8 ms、最速 6 ms、Finished は入力の SHA-256 と一致。既存3件は試験前の JSON と比較して不変。質問と選択理由の表示はなかった。成果は一行だったが、返信には検証と制約の補足も付いた。
+
+## 確認範囲
+
+新しいセッションからの参照は模擬環境での実測。同一ユーザー・同一 Git ルートで試した。Skill の例にも中央値があり、履歴による判断精度の向上を示す比較試験ではない。Codex 実機、実ユーザーへの承認依頼と差戻し、実運用での全 Gate 組合せ、長時間の中断復旧は未確認。以下は過去版の記録であり、現行版の手順や受入結果には含めない。
+
 # db78e0f の検証計画
 
 1. 原則を確認し、導入前の CLI と既存の依存を確認する。
