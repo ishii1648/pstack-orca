@@ -1,4 +1,5 @@
 """One trusted Orca coordinator writes one private task journal."""
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
@@ -275,35 +276,45 @@ def apply(s, e):
         raise ValueError("unknown operation")
 
 
-def update(path, event):
+@contextmanager
+def locked(path):
     with open(str(path) + ".lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        state = json.loads(path.read_text()) if path.exists() else None
-        if event.get("op") == "show":
-            require(state, "no task")
-            return state | {"dispatch": None}
-        fields(event, "id op")
-        if state:
-            for old in state["history"]:
-                if old["id"] == event["id"]:
-                    require({k:v for k,v in old.items() if k != "at"} ==
-                            {k:v for k,v in event.items() if k != "at"}, "conflicting replay")
-                    return state | {"dispatch": None}
-        require(event["op"] == "stop" or event["at"] == (state or {}).get("seq", 0), "reload")
-        if state:
-            apply(state, event)
-        else:
-            require(event["op"] == "start", "start first")
-            state = start(event)
-        state["history"].append(event)
-        state["seq"] += 1
-        refresh(state)
-        with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
-            json.dump(state, f, ensure_ascii=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(f.name, path)
-        return state | {"dispatch": event["id"] if event["op"] == "claim" else None}
+        yield
+
+
+def update(path, event):
+    with locked(path):
+        return record(path, event)
+
+
+def record(path, event):
+    state = json.loads(path.read_text()) if path.exists() else None
+    if event.get("op") == "show":
+        require(state, "no task")
+        return state | {"dispatch": None}
+    fields(event, "id op")
+    if state:
+        for old in state["history"]:
+            if old["id"] == event["id"]:
+                require({k:v for k,v in old.items() if k != "at"} ==
+                        {k:v for k,v in event.items() if k != "at"}, "conflicting replay")
+                return state | {"dispatch": None}
+    require(event["op"] == "stop" or event["at"] == (state or {}).get("seq", 0), "reload")
+    if state:
+        apply(state, event)
+    else:
+        require(event["op"] == "start", "start first")
+        state = start(event)
+    state["history"].append(event)
+    state["seq"] += 1
+    refresh(state)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
+        json.dump(state, f, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+    return state | {"dispatch": event["id"] if event["op"] == "claim" else None}
 
 
 if __name__ == "__main__":
