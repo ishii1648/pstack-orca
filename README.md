@@ -2,9 +2,13 @@
 
 ## Codex
 
+### 前提条件
+
+Orca の Project Bot と Worker に Codex を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Codex CLI を用意します。
+
 ### インストール
 
-Orca の Project Bot と Worker に Codex を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Codex CLI を用意し、同じユーザー環境ごとに実行します。
+各ユーザー環境で実行します。
 
 ```sh
 codex plugin marketplace add ishii1648/pstack-orca
@@ -22,9 +26,13 @@ Item で対象版を試し、「試作を承認」または「差し戻す」を
 
 ## Claude Code
 
+### 前提条件
+
+Orca の Project Bot と Worker に Claude Code を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Claude Code を用意します。
+
 ### インストール
 
-Orca の Project Bot と Worker に Claude Code を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Claude Code を用意し、同じユーザー環境ごとに実行します。
+各ユーザー環境で実行します。
 
 ```sh
 claude plugin marketplace add ishii1648/pstack-orca

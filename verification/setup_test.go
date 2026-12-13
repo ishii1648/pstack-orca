@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-
 	"strings"
 	"testing"
 )
@@ -15,7 +14,7 @@ func TestMain(m *testing.M) {
 	bin := os.Getenv("PSTACK_ORCA_TEST_BIN")
 	if bin == "" {
 		bin = filepath.Join(dir, "pstack-orca")
-		command("..", "go", "build", "-o", bin, ".")
+		command("..", "go", "build", "-o", bin, "./cmd/pstack-orca")
 	} else {
 		require(filepath.IsAbs(bin), "absolute binary required")
 		must(os.Symlink(bin, filepath.Join(dir, "pstack-orca")))

@@ -1,4 +1,4 @@
-package main
+package bridge
 
 import (
 	"context"
@@ -202,7 +202,7 @@ func (s *record) apply(events []event, op string, a []string) error {
 	return nil
 }
 
-func run(args []string) error {
+func Run(args []string) error {
 	if len(args) < 3 {
 		return errors.New("usage: bridge NUMBER VERSION OP ARGS...")
 	}
@@ -249,10 +249,4 @@ func run(args []string) error {
 	}
 	fmt.Println(next)
 	return nil
-}
-func main() {
-	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
-	}
 }

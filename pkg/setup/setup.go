@@ -1,4 +1,4 @@
-package main
+package setup
 
 import (
 	"context"
@@ -210,7 +210,10 @@ func (b botIdentity) soul(home string) (string, error) {
 	return found, nil
 }
 
-func setup(args []string) error {
+func Run(args []string) error {
+	if len(args) == 0 || (args[0] != "init" && args[0] != "doctor") {
+		return errors.New("expected init or doctor")
+	}
 	doctor := args[0] == "doctor"
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	var p project
