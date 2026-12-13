@@ -12,7 +12,7 @@ func run(args []string) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "version":
-			fmt.Println("0.8.0-dev.2")
+			fmt.Println("0.8.0")
 			return nil
 		case "begin":
 			return bridge.Begin(args[1:])

@@ -1,6 +1,6 @@
 {
   "name": "pstack-orca",
-  "version": "0.8.0-dev.2",
+  "version": "0.8.0",
   "description": "Run pstack 0.15.51 poteto-mode directly in an existing Orca Bot Home.",
   "author": {"name": "ishii1648"},
   "skills": "./skills/"
