@@ -50,6 +50,13 @@ func run(args []string) (response, error) {
 }
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "init" || os.Args[1] == "doctor") {
+		if err := setup(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "wait-status" {
 		status := "unknown"
 		if len(os.Args) == 4 {

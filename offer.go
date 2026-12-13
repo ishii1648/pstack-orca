@@ -1,0 +1,108 @@
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf16"
+)
+
+type proposal struct {
+	Project project
+	Before  []botID
+	Token   string
+	Offered bool
+}
+
+func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, apply string) (string, error) {
+	if err := directory(root, true, true); err != nil {
+		return "", err
+	}
+	file := filepath.Join(root, fmt.Sprintf("offer-%x.json", sha256.Sum256([]byte(strings.ToLower(p.Bot.Name)))))
+	data, err := regular(file)
+	var r proposal
+	if err == nil {
+		if json.Unmarshal([]byte(data), &r) != nil || r.Project != p || len(r.Token) != 32 || len(r.Before) == 0 {
+			return "", errors.New("conflicting or damaged proposal")
+		}
+		if !r.Offered && match.ID == "" {
+			return "", errors.New("offer outcome unknown; inspect the original chat, do not resend")
+		}
+		if match.ID == "" {
+			fmt.Println(`{"status":"awaiting_create","action":"Create bot"}`)
+			return "", nil
+		}
+		if slices.Contains(r.Before, match.ID) {
+			return "", errors.New("Bot predates offer")
+		}
+		return "setup=" + r.Token, nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
+	}
+	if match.ID != "" || apply != "" {
+		return "", errors.New("existing Bot or missing proposal")
+	}
+	var caller bool
+	for id, b := range bots {
+		r.Before = append(r.Before, id)
+		caller = caller || b.Self && b.Server == nil
+	}
+	if !caller {
+		return "", errors.New("run --new from an existing local Bot chat")
+	}
+	var nonce [16]byte
+	if _, err = rand.Read(nonce[:]); err != nil {
+		return "", err
+	}
+	r.Token = fmt.Sprintf("%x", nonce)
+	r.Project = p
+	purpose := fmt.Sprintf("Project Bot として %s の依頼を扱う。本人が許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
+	does := "初期設定後は既存制約と許可の範囲で Codex Worker に poteto-mode を適用する。Gate は管理区間の設定に従う。"
+	if len(utf16.Encode([]rune(purpose))) > 1000 || len(utf16.Encode([]rune(does))) > 500 {
+		return "", errors.New("proposal exceeds Orca field limit")
+	}
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if err = json.NewEncoder(f).Encode(r); err != nil {
+		return "", err
+	}
+	if err = f.Sync(); err != nil {
+		return "", err
+	}
+	out, err := orcaSetup("bot", "create", "--offer", "--name", p.Bot.Name, "--agent", "codex", "--purpose", purpose, "--does", does, "--reports", "設定状況、検証結果、未確認事項を本人に報告する。")
+	var result struct {
+		OK     bool
+		Result struct{ Offered bool }
+	}
+	if err != nil || json.Unmarshal(out, &result) != nil || !result.OK || !result.Result.Offered {
+		return "", fmt.Errorf("offer unconfirmed; inspect original chat and %s before retry", file)
+	}
+	r.Offered = true
+	tmp, err := os.CreateTemp(root, ".offer-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name())
+	err = json.NewEncoder(tmp).Encode(r)
+	if e := tmp.Close(); err == nil {
+		err = e
+	}
+	if err != nil {
+		return "", err
+	}
+	if err = os.Rename(tmp.Name(), file); err != nil {
+		return "", err
+	}
+	fmt.Println(`{"status":"offered","action":"Create bot"}`)
+	return "", nil
+}
