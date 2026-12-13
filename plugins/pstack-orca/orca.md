@@ -9,9 +9,16 @@
 - Task、Agent、poteto-agent、別の専門担当の起動はすべて同じ製品の Orca Worker に一元化する。Claude Code の Agent 用引数を Orca に渡さない。並行担当は互いの書込みを分離する。上流が委譲を選ばない調査は自分で行う。Worker の場合は本体を実行せず、先頭で指示された worker.md と担当指示だけに従う。
 - Home の権限で Item を扱えなければ、外部への操作を行わず、利用できない連携と影響を明示する。単独 CLI での読取検証を Home の完了としない。
 
+## 初回依頼の受領
+
+- 作成カードを提示した Bot はタスクを実行・転送せず、進行も管理しない。ユーザーによるカード確定は作業権限や Human Gate の承認を兼ねない。
+- 作成先 Home の初回起動ではカード由来の SOUL.md に記された receive を実行し、received の場合だけ返された task を原文のまま依頼として扱う。repo を対象に限定し、cli の絶対パスを以下の pstack-orca の代わりに使う。item は受領済みのため追加しない。既存の制約を守り、続行指示を求めず開始する。
+- already_received や応答喪失からの復帰では該当 Item を再読する。受領済みなら再投入しない。開始記録がなく対象と依頼が確定していれば同じ Item で start を一度だけ行う。競合や結果不明なら再実行せず照合する。
+- 以降は直接依頼と共通。担当 Bot だけが委譲、Human Review の提示と回答、再開、完了を管理する。Project は文脈を保持する。Standalone は同じ依頼の続報のみを扱い、完了後は履歴と成果物への参照を残してアーカイブ候補とする。無断で削除・アーカイブしない。
+
 ## Item と操作の照合
 
-Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.5.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
+Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.6.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
 
 1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
 2. 毎回 `orca bot item show N --json` でオーナーの指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。新規開始時だけ下記の「Human Gate の選択」に従う。開始済みなら Item の Proto、PR と理由を維持し、再開・続報・設定変更で選び直さない。旧 Item で理由がなくても保存値に従う。

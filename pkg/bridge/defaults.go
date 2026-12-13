@@ -61,6 +61,10 @@ type identity struct{ ID, Name string }
 
 // Only the active Bot's SOUL.md can provide defaults. Never use the task repo.
 func readSoul(root string, raw []byte) (string, error) {
+	return BotSoul(root, raw, "")
+}
+
+func BotSoul(root string, raw []byte, target string) (string, error) {
 	var roster struct {
 		OK     bool
 		Result struct {
@@ -77,7 +81,7 @@ func readSoul(root string, raw []byte) (string, error) {
 	}
 	var self identity
 	for _, b := range roster.Result.Bots {
-		if !b.Self {
+		if (target == "" && !b.Self) || (target != "" && b.ID != target) {
 			continue
 		}
 		if self.ID != "" || b.ID == "" || b.Name == "" || b.Paused || b.Server != nil {

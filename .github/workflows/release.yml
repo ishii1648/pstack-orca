@@ -26,6 +26,8 @@ jobs:
           go test -count=1 ./...
           go vet ./...
           verification/bridge-cli.sh
+          go build -o "$RUNNER_TEMP/pstack-orca" ./cmd/pstack-orca
+          python3 verification/handoff.py "$RUNNER_TEMP/pstack-orca" "$PWD/plugins/pstack-orca"
       - name: Build and checksum
         env:
           GOOS: darwin
