@@ -73,22 +73,23 @@ func TestShort(t *testing.T) {
 	}
 }
 
-func TestShellOrigin(t *testing.T) {
-	a := bot{ID: "a", Name: "A", Agent: "claude"}
-	b := bot{ID: "b", Name: "B", Agent: "codex"}
-	t.Setenv("PSTACK_ORCA_BOT", "")
-	if got, e := shellOrigin([]bot{a}); e != nil || got.ID != "a" {
-		t.Fatal(got, e)
+func TestCurrentBot(t *testing.T) {
+	a := bot{ID: "a", Agent: "claude"}
+	b := bot{ID: "b", Agent: "codex", Self: true}
+	t.Setenv("PSTACK_ORCA_BOT", "a")
+	if got, ids, err := currentBot([]bot{a, b}); err != nil || got.ID != "b" || len(ids) != 2 {
+		t.Fatal(got, ids, err)
 	}
-	if _, e := shellOrigin([]bot{a, b}); e != needHome {
-		t.Fatal(e)
-	}
-	t.Setenv("PSTACK_ORCA_BOT", "b")
-	if got, e := shellOrigin([]bot{a, b}); e != nil || got.ID != "b" {
-		t.Fatal(got, e)
-	}
-	b.Paused = true
-	if _, e := shellOrigin([]bot{a, b}); e != needHome {
-		t.Fatal(e)
+	for _, bots := range [][]bot{
+		nil, {a}, {a, {ID: "b", Agent: "codex"}},
+		{b, {ID: "c", Agent: "claude", Self: true}},
+		{b, b}, {{Self: true, Agent: "claude"}},
+		{{ID: "b", Self: true, Agent: "codex", Paused: true}},
+		{{ID: "b", Self: true, Agent: "codex", Server: []byte("{}")}},
+		{{ID: "b", Self: true, Agent: "other"}},
+	} {
+		if _, _, err := currentBot(bots); err != needHome {
+			t.Fatal(bots, err)
+		}
 	}
 }

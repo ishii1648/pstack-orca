@@ -84,9 +84,51 @@ func (d delivery) purpose() string {
 	return text
 }
 
+var needHome = errors.New("open an existing active local Orca Bot Home (Claude Code or Codex) and run the command there; for create, specify --repo /absolute/git/root")
+
+// Only Orca identifies the calling Bot. Check before reading task files, resolving
+// the repository or touching the handoff directory.
+func currentBot(bots []bot) (bot, []string, error) {
+	var self bot
+	var ids []string
+	for _, b := range bots {
+		if b.ID == "" || slices.Contains(ids, b.ID) {
+			return bot{}, nil, needHome
+		}
+		ids = append(ids, b.ID)
+		if b.Self {
+			if self.ID != "" || b.Server != nil || b.Paused {
+				return bot{}, nil, needHome
+			}
+			self = b
+		}
+	}
+	if self.ID == "" || (self.Agent != "claude" && self.Agent != "codex") {
+		return bot{}, nil, needHome
+	}
+	return self, ids, nil
+}
+
 func Run(args []string) error {
+	if len(args) == 0 || (args[0] != "create" && args[0] != "receive") {
+		return usage
+	}
+	var roster struct {
+		Bots        []bot
+		Unreachable []json.RawMessage
+	}
+	if err := call(&roster, "bot", "list"); err != nil {
+		return fmt.Errorf("cannot verify caller with orca bot list (%v); %w", err, needHome)
+	}
+	bots := roster.Bots
+	self, ids, err := currentBot(bots)
+	if err != nil {
+		return err
+	}
+	if len(roster.Unreachable) > 0 {
+		return conflict
+	}
 	var q request
-	var err error
 	create := args[0] == "create"
 	if create {
 		q, err = parse(args[1:])
@@ -121,45 +163,11 @@ func Run(args []string) error {
 	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return err
 	}
-	var roster struct {
-		Bots        []bot
-		Unreachable []json.RawMessage
-	}
-	if err = call(&roster, "bot", "list"); err != nil {
-		return err
-	}
-	if len(roster.Unreachable) > 0 {
-		return conflict
-	}
-	var self bot
-	var ids []string
-	for _, b := range roster.Bots {
-		if b.ID == "" || slices.Contains(ids, b.ID) {
-			return conflict
-		}
-		ids = append(ids, b.ID)
-		if b.Self {
-			if self.ID != "" || b.Server != nil || b.Paused {
-				return conflict
-			}
-			self = b
-		}
-	}
-	shell := self.ID == "" && create
-	if shell {
-		self, err = shellOrigin(roster.Bots)
-		if err != nil {
-			return err
-		}
-	}
-	if self.ID == "" || (self.Agent != "claude" && self.Agent != "codex") {
-		return errors.New("run in an active local Orca Bot Home")
-	}
 	path := filepath.Join(root, q.ID+".json")
 	data, e := os.ReadFile(path)
 	var d delivery
 	if os.IsNotExist(e) && create {
-		for _, b := range roster.Bots {
+		for _, b := range bots {
 			if strings.EqualFold(b.Name, q.Name) {
 				return conflict
 			}
@@ -190,38 +198,20 @@ func Run(args []string) error {
 		if _, e = rand.Read(nonce); e != nil {
 			return e
 		}
-		d = delivery{Request: q, Origin: self.ID, Agent: self.Agent, Token: fmt.Sprintf("%x", nonce), CLI: cli, Skill: skill, Before: ids, Phase: "offering"}
+		d = delivery{Request: q, Origin: self.ID, Agent: self.Agent, Token: fmt.Sprintf("%x", nonce), CLI: cli, Skill: skill, Before: ids}
 		if len(utf16.Encode([]rune(d.purpose()))) > 1000 {
 			return usage
-		}
-		if shell {
-			return d.route(path, lock, self)
 		}
 		return d.offer(path)
 	}
 	if e != nil || json.Unmarshal(data, &d) != nil || d.Request.ID != q.ID || len(d.Token) != 32 || len(d.Before) == 0 || d.Agent != self.Agent {
 		return conflict
 	}
-	if args[0] == "offer" {
-		if d.Origin != self.ID || d.Phase != "routing" || validate(d.Request) != nil || !gitRoot(d.Request.Repo) {
-			return conflict
-		}
-		cli, err := os.Executable()
-		if err != nil || cli != d.CLI {
-			return conflict
-		}
-		for _, b := range roster.Bots {
-			if strings.EqualFold(b.Name, d.Request.Name) {
-				return conflict
-			}
-		}
-		return d.offer(path)
-	}
 	if create && (self.ID != d.Origin || q != d.Request) {
 		return conflict
 	}
 	var target bot
-	for _, b := range roster.Bots {
+	for _, b := range bots {
 		if !strings.EqualFold(b.Name, d.Request.Name) {
 			continue
 		}
@@ -265,4 +255,20 @@ func (d delivery) report(status string) error {
 		result["cli"] = d.CLI
 	}
 	return json.NewEncoder(os.Stdout).Encode(result)
+}
+
+func (d delivery) offer(path string) error {
+	d.Phase = "offering"
+	if err := save(path, d); err != nil {
+		return err
+	}
+	var res struct{ Offered bool }
+	if call(&res, "bot", "create", "--offer", "--name", d.Request.Name, "--agent", d.Agent, "--purpose", d.purpose()) != nil || !res.Offered {
+		return uncertain
+	}
+	d.Phase = "offered"
+	if err := save(path, d); err != nil {
+		return err
+	}
+	return d.report("offered")
 }

@@ -20,6 +20,8 @@ def mock():
     h = Path(os.environ["HOME"])
     assert (h / "fixture").exists()
     args = sys.argv[1:]
+    with (h / "calls").open("a") as log:
+        print(*(args if args[:2] == ["bot", "list"] else args[:3]), file=log)
     if args[1:3] not in (["item", "show"], ["item", "set"]):
         assert args[-3:] == ["--environment", "local", "--json"]
 
@@ -30,18 +32,6 @@ def mock():
     current = os.environ["CURRENT"]
     if args[:2] == ["bot", "list"]:
         result = {"bots": [dict(b, self=b["id"] == current) for b in bots]}
-    elif args[:2] == ["bot", "chats"]:
-        assert value("--bot") == "source"
-        result = {"bot": "Source", "chats": [
-            {"id": "other", "home": False},
-            {"id": "origin", "home": True, "homeOf": "owner", "closed": False},
-        ]}
-        if (h / "ambiguous").exists():
-            result["chats"].append(dict(result["chats"][1], id="second"))
-    elif args[:2] == ["agent", "send"]:
-        assert args[2] == "orca_session_id:origin"
-        write(h / "sends", read(h / "sends") + [args[3]])
-        result = {"accepted": True}
     elif args[:3] == ["bot", "create", "--offer"]:
         assert current == "source"
         write(
@@ -107,10 +97,10 @@ if Path(sys.argv[0]).name == "orca":
     sys.exit()
 
 
-def fixture(h):
+def fixture(h, agent):
     (h / "fixture").touch()
-    write(h / "bots", [{"id": "source", "name": "Source", "agent": "claude"}])
-    for key in ["offers", "items", "sends"]:
+    write(h / "bots", [{"id": "source", "name": "Source", "agent": agent}])
+    for key in ["offers", "items"]:
         write(h / key, [])
     (h / "orca").write_text("#!/usr/bin/env python3\n" + Path(__file__).read_text())
     (h / "orca").chmod(0o700)
@@ -128,8 +118,8 @@ def accept(h, index):
     return bot["id"], folder / "SOUL.md"
 
 
-def verify(h, binary, plugin):
-    fixture(h)
+def verify(h, binary, plugin, agent):
+    fixture(h, agent)
 
     def environment(current, drop=""):
         return dict(
@@ -139,7 +129,7 @@ def verify(h, binary, plugin):
             PSTACK_ORCA_PLUGIN_ROOT=plugin,
             CURRENT=current,
             DROP=drop,
-            PSTACK_ORCA_BOT="source" if current=="shell" else "",
+            PSTACK_ORCA_BOT="other",
         )
 
     def run(*args, current="source", drop="", fail=False):
@@ -166,6 +156,43 @@ def verify(h, binary, plugin):
             "--repo",
             str(h / "shop"),
         ]
+
+    # Outside a Bot, even malformed input and unreadable tasks fail at caller
+    # detection. A fake git catches repository discovery before rejection.
+    root = h / ".pstack-orca-handoffs"
+    calls = h / "calls"
+    git = h / "git"
+    git.write_text('#!/bin/sh\necho git >> "$HOME/calls"\nexit 1\n')
+    git.chmod(0o700)
+    source = read(h / "bots")
+    other = {"id": "other", "name": "Other", "agent": agent}
+    for bots in ([], source, source + [other]):
+        write(h / "bots", bots)
+        for current in ("shell", "project"):
+            env = environment(current)
+            env.pop("PSTACK_ORCA_BOT")
+            env.pop("ORCA_AGENT_SESSION_ID", None)
+            if current == "project":
+                env["ORCA_AGENT_SESSION_ID"] = "project-session"
+            for selected in (None, "source"):
+                if selected:
+                    env["PSTACK_ORCA_BOT"] = selected
+                for args in (
+                    ["create", "--project"],
+                    ["create", "task", "--repo", str(h / "shop")],
+                    create("Outside", "standalone") + ["--task-file", str(h / "missing")],
+                    ["create", "--invalid"],
+                ):
+                    calls.write_text("")
+                    r = subprocess.run([binary, *args], env=env, cwd=h / "shop",
+                                       capture_output=True, text=True, timeout=10)
+                    assert r.returncode == 2 and not r.stdout and "existing active local Orca Bot Home" in r.stderr, r
+                    assert calls.read_text().splitlines() == ["bot list --environment local --json"]
+                    assert not root.exists()
+    git.unlink()
+    write(h / "bots", source)
+    assert not read(h / "offers") and not read(h / "items")
+    print(agent, "fixture: shell and Project rejected before input or handoff, 0/1/2 Bots")
 
     task = "  read only\n'--mode project' $(echo unsafe)\n\n"
     (h / "task").write_text(task)
@@ -301,28 +328,27 @@ def verify(h, binary, plugin):
     run(*short, fail=True)
     run(*short, " ", fail=True)
     run(*short, "--project", "--project", fail=True)
-    run(*short, task, current="no-selection", fail=True)
-    (h / "ambiguous").touch()
+    offered = run(*short, task)
+    key = offered["request"]
+    assert offered["status"] == "offered" and len(read(h / "offers")) == 8
+    assert run(*short, task)["status"] == "unconfirmed"
+    # A pre-upgrade relay request stays reserved and cannot be reissued.
+    legacy = read(root / (key + ".json"))
+    legacy["Phase"] = "routing"
+    legacy["Request"].update(ID="Legacy", Name="Legacy")
+    write(root / "Legacy.json", legacy)
+    before = {p.name: p.read_bytes() for p in root.iterdir()}
+    run("offer", "--request", "Legacy", fail=True)
+    args = create("Legacy", "standalone")
+    args[-1] = str(repo)
+    run(*args, "--task", task, fail=True)
     run(*short, task, current="shell", fail=True)
-    (h / "ambiguous").unlink()
-    assert not read(h / "sends")
-    sent = run(*short, task, current="shell")
-    key = sent["request"]
-    assert sent["status"] == "sent_to_home" and len(read(h / "offers")) == 7
-    run(*short, task, current="shell", fail=True)
-    (prompt,) = read(h / "sends")
-    assert task not in prompt and prompt.endswith(" offer --request " + key)
-    run("offer", "--request", key, current=owner, fail=True)
-    assert run("offer", "--request", key)["status"] == "offered"
-    run("offer", "--request", key, fail=True)
-    assert run(*short, task, current="shell")["status"] == "unconfirmed"
+    assert before == {p.name: p.read_bytes() for p in root.iterdir()}
+    assert len(read(h / "offers")) == 8
     owner, _ = accept(h, 7)
     assert run("receive", "--request", key, current=owner)["task"] == task
-    assert run(*short, task, current="shell")["status"] == "accepted"
-    run(*short, task, "--request", "another", current="shell", drop="send", fail=True)
-    run(*short, task, "--request", "another", current="shell", fail=True)
-    assert len(read(h / "sends")) == 2
-    assert run("offer", "--request", "another")["status"] == "offered"
+    assert run(*short, task)["status"] == "accepted"
+    assert run(*short, task, "--request", "another")["status"] == "offered"
     race([*short, "--project"], "source", "offered")
     assert read(h / "offers")[9]["name"] == "demo"
     assert "receive" not in read(h / "offers")[9]["purpose"]
@@ -339,12 +365,12 @@ def verify(h, binary, plugin):
     assert run("receive", "--request", key, current=owner)["task"] == task
     assert run(*first_task)["status"] == "accepted"
     assert len(read(h / "items")) == 7 and len(read(h / "offers")) == 11
-    print("fixture: shell routing, ambiguity, lost send, short Project and Standalone")
-    print(
-        "fixture: no task before confirmation, five exact destination receipts, concurrent replay safe"
-    )
+    assert all(line.startswith(("bot list ", "bot create --offer", "bot item "))
+               for line in calls.read_text().splitlines())
+    print(agent, "fixture: short/explicit Project and Standalone, seven Items, concurrent replay safe")
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as tmp:
-        verify(Path(tmp).resolve(), *sys.argv[1:])
+    for agent in ("claude", "codex"):
+        with tempfile.TemporaryDirectory() as tmp:
+            verify(Path(tmp).resolve(), *sys.argv[1:], agent)
