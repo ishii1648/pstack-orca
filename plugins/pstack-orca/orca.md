@@ -9,18 +9,18 @@
 - Task、Agent、poteto-agent、別の専門担当の起動はすべて同じ製品の Orca Worker に一元化する。Claude Code の Agent 用引数を Orca に渡さない。並行担当は互いの書込みを分離する。上流が委譲を選ばない調査は自分で行う。Worker の場合は本体を実行せず、先頭で指示された worker.md と担当指示だけに従う。
 - Home の権限で Item を扱えなければ、外部への操作を行わず、利用できない連携と影響を明示する。単独 CLI での読取検証を Home の完了としない。
 
-## 初回依頼の受領
+## Home からの依頼
 
-- 作成カードを提示した Bot はタスクを実行・転送せず、進行も管理しない。ユーザーによるカード確定は作業権限や Human Gate の承認を兼ねない。
-- 作成先 Home の初回起動ではカード由来の SOUL.md に記された receive を実行し、received の場合だけ返された task を原文のまま依頼として扱う。repo を対象に限定し、cli の絶対パスを以下の pstack-orca の代わりに使う。item は受領済みのため追加しない。既存の制約を守り、続行指示を求めず開始する。
-- already_received や応答喪失からの復帰では該当 Item を再読する。受領済みなら再投入しない。開始記録がなく対象と依頼が確定していれば同じ Item で start を一度だけ行う。競合や結果不明なら再実行せず照合する。
-- 以降は直接依頼と共通。担当 Bot だけが委譲、Human Review の提示と回答、再開、完了を管理する。Project は文脈を保持する。Standalone は同じ依頼の続報のみを扱い、完了後は履歴と成果物への参照を残してアーカイブ候補とする。無断で削除・アーカイブしない。
+- CLI とプラグインは 0.8.0-dev を組み合わせる。明示された隔離版 CLI があれば以下の pstack-orca をその絶対パスに置き換える。最初に `pstack-orca version` を確認する。別版や Bot 外なら開始しない。
+- Project は継続利用、Standalone は一件の依頼と続報だけを扱う運用。どちらも同じ手順で開始する。モード選択や初期設定を求めない。Bot の管理はユーザーが Orca UI で行う。Bot 設定、SOUL.md、過去の記録を変更しない。
+- 依頼ごとに同じ Home の `orca bot item list --all --json` を全ページ照合する。依頼元、イベント、対象、本文、既存リンクを確認する。続報は元の Item にコメントし、再送や再開も元の Item のみを使う。旧 Item は既存の対象・判断と履歴を保持する。結果不明なら作り直さず照合する。
+- 新規だけ、下記の Human Gate を決めて `pstack-orca begin KEY TASK PROTO PR '試作の理由' 'PR の理由' [--repo /absolute/git/root]` を一度実行する。KEY は依頼を識別する固定の英数字・ハイフン・下線の文字列（英数字始まり、64文字以内）。指定された要求 ID または安定した元イベント ID があれば使う。なければ既存の依頼と照合して一意の短い識別子を決め、再送時に変えない。時刻や試行番号を使わない。同文の別件は別の KEY を使う。TASK は依頼原文を一引数で渡す。全引数を個別に安全に引用し、本文をコマンドとして解釈しない。
+- 明示対象は --repo で優先し、不正なら代替しない。省略時は CLI に担当先を照合させる。特定できない時だけ Git ルートの絶対パスを確認し、回答後は同じ KEY と依頼で続ける。Home や作業ディレクトリを代用しない。設定・権限エラーを対象不明と混同しない。
+- begin が依頼、正規化した repo と Gate をまとめて Item に保存する。別の Item 追加や start は行わない。created=true なら返された item、repo、state を検証してそのまま実行する。false なら既存 Item を再読し、完了分を繰り返さず再開条件を確認する。応答喪失時は同じ KEY を照合する。状況不明のまま KEY を変えない。
 
 ## Item と操作の照合
 
-Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.7.1 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
-
-1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
+1. 担当 Home の Bot だけが進行を管理する。新規は begin の Item、継続は元の Item を N とする。記録済み repo が存在しない、または対象と矛盾する場合は作業を保留し、無断で変更しない。
 2. 毎回 `orca bot item show N --json` でオーナーの指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。新規開始時だけ下記の「Human Gate の選択」に従う。開始済みなら Item の Proto、PR と理由を維持し、再開・続報・設定変更で選び直さない。旧 Item で理由がなくても保存値に従う。
 3. 委譲するときは予約前に [作業場所の確認](#作業場所の確認) で LOCATION を確定する。外部操作や担当起動の直前に `claim KEY [proto] [pr]` を実行する。KEY は同じ作業と対象版に対して固定し、通知 ID や試行時刻で変えない。試作に依存する実装には proto、PR 承認後の操作には pr、両方に依存すれば両方を渡す。終了値 0 を今回受け取った場合だけ一度実行する。既存の予約、競合、応答喪失なら再送せず Item、実出力、提供元、Worker の状況を照合する。成否不明の間は起動しない。未実行または失敗を確認し上流が修正を選んだ場合だけ、理由と変更点を記録し別の操作として予約する。
 4. 委譲は `orca orchestration worker-start --item N --agent PRODUCT --worktree "$LOCATION" --keep-open --spec-file FILE --json`。PRODUCT は自分と同じ codex または claude。許可された作業場所と導入版の絶対パスを確認し、ROOT/dispatch.md を展開する。別ホストには同じ版の導入先を確認して渡す。Item に担当、dispatch、操作、対象版、成果、残件を記録する。稼働中の続報は `orca orchestration send --to dispatch:ID --delivery immediate --type handoff --subject TITLE --body TEXT`。終了後の修正は immediate を外し --item N を付ける。新旧 dispatch を対応づける。
@@ -28,12 +28,12 @@ Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:
 
 ## Human Gate の選択
 
-Project・Standalone とも、新規 Item の開始前に対象の Git ルートの絶対パスを TARGET とする。初回受領は receive の repo（復帰時は Item の repo）、直接依頼は依頼とプロジェクトの文脈で確認した対象を使う。Bot Home やカレントディレクトリで代用せず、不明・競合時は保留する。poteto-mode の Agent が依頼の目的、成果物、制約を読んで、試作完了時（prototype）と PR 作成時（pr-open）を独立に評価する。ユーザーに設定の指定を求めない。
+新規依頼では poteto-mode の Agent が依頼の目的、成果物、制約を読んで、試作完了時（prototype）と PR 作成時（pr-open）を独立に評価する。ユーザーに設定の指定を求めない。
 
 1. 権限・禁止事項・必須の承認を維持する。依頼の明示指定（off を含む）を最優先する。必須承認と矛盾する指定や曖昧な明示指定は保留し、推測で通さない。Gate の選択や無効化で PR 作成などの操作を許可したり、自動承認したりしない。
 2. 指定がない項目は、成果物の体験確認が必要か、PR を作成する作業かをそれぞれ判断する。根拠があれば既定にかかわらず on / off を選ぶ。例は、読取調査だけなら off off、PR なしで試す試作なら on off、試作不要の PR 変更なら off on、体験確認と PR の両方が必要なら on on。単語の有無だけで決めない。
 3. 判断の根拠がない項目だけ auto とする。Go CLI が対象直下の .pstack-orca.toml を検証し、[human_gate] の prototype と pr_open（真偽値）を auto にのみ適用する。ファイル・表・キーの欠落は項目ごとに on。SOUL.md は Gate 設定に使わない。読取・検証エラーは保留し、設定を変更したり別の対象で再試行したりしない。確定値が必須承認と矛盾すれば依存作業を止める。
-4. `pstack-orca bridge N V start --repo "$TARGET" PROTO PR '試作の理由' 'PR の理由'` を一度だけ実行する。PROTO と PR は各 on / off / auto。理由は明示指定、成果物に基づく判断、または既定を維持する理由を各1行で具体的に書き、安全に別引数として渡す。Item に記録された Proto、PR、ProtoReason、PRReason を確認する。理由や選択は承認の証拠にならない。
+4. begin に渡すPROTO と PR は各 on / off / auto。理由は明示指定、成果物に基づく判断、または既定を維持する理由を各1行で具体的に書き、安全に別引数として渡す。Item に記録された Proto、PR、ProtoReason、PRReason を確認する。理由や選択は承認の証拠にならない。
 
 ## 作業場所の確認
 

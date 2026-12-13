@@ -19,7 +19,7 @@ root=$(python3 - <<'PY'
 import json
 from pathlib import Path
 plugin, = [p for p in json.load(open("list.json")) if p["id"]=="pstack-orca@pstack-orca"]
-assert plugin["enabled"] and plugin["version"]=="0.7.1"
+assert plugin["enabled"] and plugin["version"]=="0.8.0-dev"
 root = Path(plugin["installPath"]).resolve()
 assert Path.cwd() in root.parents
 print(root)
@@ -31,11 +31,11 @@ git -C "$repo" rev-parse HEAD
 diff -qr -x .in_use "$repo/plugins/pstack-orca" "$root"
 GOBIN="$HOME/.local/bin" go -C "$repo" install ./cmd/pstack-orca
 bin="$HOME/.local/bin/pstack-orca"
-test "$("$bin" version)" = 0.7.1
+test "$("$bin" version)" = 0.8.0-dev
 go -C "$repo" test -count=1 ./...
 "$CHECKS/bridge-cli.sh" "$bin"
 test -s "$root/skills/poteto-mode/SKILL.md"
-test -s "$root/skills/create-bot/SKILL.md"
-python3 "$CHECKS/handoff.py" "$bin" "$root"
+test ! -e "$root/skills/create-bot"
+python3 "$CHECKS/direct.py" "$bin"
 printf '%s\n' "$root"
 CHECK

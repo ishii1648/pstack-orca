@@ -1,14 +1,14 @@
-package handoff
+package bridge
 
 import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
@@ -47,62 +47,6 @@ func boundProject(self bot) (string, error) {
 	return row.ProjectID, nil
 }
 
-// Only a destination's own creation record is evidence. A Project without a
-// first task may still be "offered" because it never calls receive.
-func createdRoot(home string, self bot, soul string) (string, error) {
-	dir := filepath.Join(home, ".pstack-orca-handoffs")
-	_, err := os.Lstat(dir)
-	if os.IsNotExist(err) && !strings.Contains(soul, "pstack-id=") {
-		return "", nil
-	}
-	if privateDirectory(dir) != nil {
-		return "", needRepo
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return "", needRepo
-	}
-	var found string
-	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		data, err := readRegular(filepath.Join(dir, entry.Name()))
-		var d delivery
-		if err != nil || json.Unmarshal([]byte(data), &d) != nil {
-			return "", needRepo
-		}
-		marker := "pstack-id=" + d.Token
-		if d.Target != self.ID && (d.Token == "" || !strings.Contains(soul, marker)) {
-			continue
-		}
-		token, err := hex.DecodeString(d.Token)
-		if err != nil || len(token) != 16 || found != "" || d.Request.ID+".json" != entry.Name() ||
-			validate(d.Request) != nil || d.Agent != self.Agent || d.Request.Name != self.Name ||
-			!slices.Contains(d.Before, d.Origin) || slices.Contains(d.Before, self.ID) ||
-			!strings.Contains(soul, d.purpose()) {
-			return "", needRepo
-		}
-		switch d.Phase {
-		case "offered", "offering":
-			if d.Target != "" {
-				return "", needRepo
-			}
-		case "confirmed", "receiving", "accepted":
-			if d.Target != self.ID {
-				return "", needRepo
-			}
-		default:
-			return "", needRepo
-		}
-		found = d.Request.Repo
-	}
-	if strings.Count(soul, "pstack-id=") > 1 || (found == "" && strings.Contains(soul, "pstack-id=")) {
-		return "", needRepo
-	}
-	return found, nil
-}
-
 // A manually configured Home may explicitly designate its commit destination.
 // Never extract arbitrary links, quoted paths, examples or dependency names.
 var commitDestination = regexp.MustCompile(`(?m)^- (?:この Bot が担当する[^。\n]+では、)?(?:ドキュメントと実装の)?コミット先を (https://github\.com/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+) とする。\r?$`)
@@ -120,22 +64,14 @@ func assignedRoot(self bot) (string, error) {
 	if err != nil {
 		return "", needRepo
 	}
-	created, err := createdRoot(home, self, soul)
-	if err != nil {
-		return "", needRepo
-	}
 	remote, err := declaredRemote(soul)
 	if err != nil {
 		return "", needRepo
 	}
 	if project == "" && remote == "" {
-		return TargetRoot(created)
-	}
-	root, err := projectRoot(project, remote)
-	if err != nil || (created != "" && created != root) {
 		return "", needRepo
 	}
-	return root, nil
+	return projectRoot(project, remote)
 }
 
 func declaredRemote(soul string) (string, error) {
@@ -218,4 +154,35 @@ func projectRoot(id, remote string) (string, error) {
 		}
 	}
 	return root, nil
+}
+
+var needRepo = errors.New("specify the absolute Git root with --repo")
+var idPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
+
+func inBotHome(dir string) bool {
+	home, e := os.UserHomeDir()
+	if e != nil {
+		return true
+	}
+	root := filepath.Join(home, ".orca", "bots")
+	if actual, e := filepath.EvalSymlinks(root); e == nil {
+		root = actual
+	}
+	return dir == root || strings.HasPrefix(dir, root+string(filepath.Separator))
+}
+
+// TargetRoot verifies an explicit target without falling back to Bot Home.
+func TargetRoot(path string) (string, error) {
+	if !filepath.IsAbs(path) || os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" {
+		return "", needRepo
+	}
+	repo, err := filepath.EvalSymlinks(path)
+	if err != nil || inBotHome(repo) || !gitRoot(repo) {
+		return "", needRepo
+	}
+	return repo, nil
+}
+func gitRoot(repo string) bool {
+	out, e := exec.Command("git", "-C", repo, "rev-parse", "--show-toplevel").Output()
+	return e == nil && strings.TrimSuffix(string(out), "\n") == repo
 }

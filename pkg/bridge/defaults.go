@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/ishii1648/pstack-orca/pkg/handoff"
 )
 
 const configName = ".pstack-orca.toml"
@@ -18,14 +17,14 @@ func startArgs(description string, args []string) ([]string, error) {
 	if len(args) < 3 || args[1] != "--repo" {
 		return nil, errors.New("usage: start --repo /absolute/git/root [PROTO PR [PROTO_REASON PR_REASON]]")
 	}
-	root, err := handoff.TargetRoot(args[2])
+	root, err := TargetRoot(args[2])
 	if err != nil {
 		return nil, err
 	}
-	// The initial handoff stores the canonical repo alongside the task.
-	var receipt struct{ Repo, Task *string }
-	if json.Unmarshal([]byte(description), &receipt) == nil && receipt.Repo != nil && receipt.Task != nil && *receipt.Repo != root {
-		return nil, errors.New("target does not match the received Item")
+	// Preserve the target of Items started with a previous version.
+	var request struct{ Repo, Task *string }
+	if json.Unmarshal([]byte(description), &request) == nil && request.Repo != nil && request.Task != nil && *request.Repo != root {
+		return nil, errors.New("target does not match the existing Item")
 	}
 	gates, err := readGates(filepath.Join(root, configName))
 	if err != nil {

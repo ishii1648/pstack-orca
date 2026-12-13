@@ -8,7 +8,9 @@
 
 ## インストール
 
-ここでは公開版 **v0.7.1** を導入します。Home での `--repo` 自動判定は **main 開発版のみ** です。開発版を使う場合は Go 1.22 以上を用意し、main のリポジトリ直下で `GOBIN="$HOME/.local/bin" go install ./cmd/pstack-orca` を実行し、下のバイナリ導入を省略してプラグインの参照先も `#main` または `--ref main` に替えてください。両版の表示は 0.7.1 です。
+公開版 **v0.7.1** は以下のバイナリと同じタグのプラグインで利用できます。**main 開発版**では Bot 作成機能を削除し、Home で直接依頼すると対象の照合と Item の開始まで行います。公開版にはこの新しい開始処理は含まれません。
+
+main を試す場合は Go 1.22 以上を用意し、リポジトリ直下で `GOBIN="$HOME/.local/bin" go install ./cmd/pstack-orca` を実行します。バイナリ導入を省略し、プラグインの参照先も `#main` または `--ref main` に変更してください。CLI とプラグインは同じ版で使います。
 
 ### CLI（macOS arm64）
 
@@ -33,7 +35,7 @@ Orca と同じユーザーで [v0.7.1](https://github.com/ishii1648/pstack-orca/
 
 ### プラグイン
 
-使う製品の手順を実行し、一覧で `pstack-orca@pstack-orca` が有効で CLI と同じ 0.7.1 か確認します。
+使う製品の手順を実行し、一覧で `pstack-orca@pstack-orca` が有効で CLI と同じ版か確認します。
 
 #### Claude Code
 
@@ -53,16 +55,11 @@ codex plugin list --marketplace pstack-orca --json
 
 ## 使い方
 
-**既存のローカル Orca Bot の Home チャット**で実行します。通常シェルや Bot 外の Project からは作成できません。
+Orca UI で用意した Bot の Home から、使っている製品の Skill を一度呼びます。
 
-main では担当リポジトリを一意に確認できるとき、次のように呼び出せます。
+| 製品 | 依頼例 |
+| --- | --- |
+| Claude Code | `/pstack-orca:poteto-mode 注文数を集計して` |
+| Codex | `$poteto-mode 注文数を集計して` |
 
-| 用途 | Claude Code | Codex |
-| --- | --- | --- |
-| 継続利用する Project | `/pstack-orca:create-bot --project` | `$create-bot --project` |
-| 初回依頼付きの Project | `/pstack-orca:create-bot --project "注文数を集計して"` | `$create-bot --project "注文数を集計して"` |
-| 1依頼専用の Standalone | `/pstack-orca:create-bot "検索結果の重複を調べて"` | `$create-bot "検索結果の重複を調べて"` |
-
-**公開版 v0.7.1 を Home で使う場合**や、担当先が未設定・複数・不明の場合は、`$create-bot --project --repo /src/shop` のように Git ルートの絶対パスを指定します。Claude Code でも同じ引数を使えます。明示した対象を優先し、不正な指定や Home 自体は拒否します。
-
-カードで **Create bot** を選ぶと、初回依頼があれば作成先で始まります。既存 Bot への直接依頼はその Home で `/pstack-orca:poteto-mode` または `$poteto-mode` を使います。
+対象が複数ある場合は、`$poteto-mode /src/shop で注文数を集計して` のように Git ルートの絶対パスを添えます。続報は同じ Home で伝えてください。専用の初期設定やモード指定は不要です。

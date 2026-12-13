@@ -38,7 +38,7 @@ mkdir -p "$dir"
 echo '{"name":"Fixture","id":"one"}' > "$dir/bot.json"
 for cmd in init doctor; do
     if "$bin" "$cmd" >"$tmp/out" 2>&1; then exit 1; fi
-    grep -Fx 'usage: pstack-orca create|receive|bridge|version' "$tmp/out"
+    grep -Fx 'usage: pstack-orca begin|bridge|version' "$tmp/out"
 done
 echo '{"number":1,"status":"in_progress","version":1,"description":"search"}' >"$FAKE_ITEM"
 soul="$dir/SOUL.md"

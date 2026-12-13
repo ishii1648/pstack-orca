@@ -1,4 +1,4 @@
-package handoff
+package bridge
 
 import (
 	"encoding/json"
@@ -8,11 +8,11 @@ import (
 	"unicode/utf8"
 )
 
-var unclear = errors.New("cannot verify the destination Bot")
+var unclear = errors.New("cannot verify Bot Home")
 
 type identity struct{ ID, Name string }
 
-// Only verify the creation card against the destination Bot's purpose.
+// Only the calling Bot’s own Home can supply an assignment.
 func botSoul(root string, target bot) (string, error) {
 	dirs, err := os.ReadDir(root)
 	if err != nil {

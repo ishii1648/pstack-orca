@@ -1,7 +1,7 @@
 {
   "name": "pstack-orca",
-  "version": "0.7.1",
-  "description": "Create Project or Standalone Orca Bots and run pstack 0.15.51 poteto-mode.",
+  "version": "0.8.0-dev",
+  "description": "Run pstack 0.15.51 poteto-mode directly in an existing Orca Bot Home.",
   "author": {"name": "ishii1648"},
   "skills": "./skills/"
 }
