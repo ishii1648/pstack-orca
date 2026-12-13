@@ -11,8 +11,8 @@
 - `verification/claude-install.sh 新しい絶対パス` で macOS arm64 の Claude Code を隔離し、公式導入、main からの CLI ビルド、版の一致、模擬 Bot の新規設定と再送、模擬 Item の競合処理を確認する。Go 1.22 以上を使い、Codex は PATH に含めない。公開済みバイナリの検証は b2767466 のスクリプトを参照。
 - 開発時はリポジトリ直下で `go test -count=1 ./...` を実行する。導入版での設定試験では PSTACK_ORCA_TEST_ROOT にプラグインの絶対パス、PSTACK_ORCA_TEST_BIN に実行ファイルの絶対パスを指定する。Bot 一覧、カード、作成通知、SOUL.md はテスト用データを使う。
 - `verification/upstream.sh /path/to/cursor/plugins [導入先]` は d618077ddf2fa8e8f35e0616b18c8692677a4efb の pstack 0.15.51 を展開し、skills、agents、docs、README.md、MIT LICENSE の全内容と実行ビットを比較する。上流の実装差分はない。配布元のマニフェスト、ロゴ、Git 設定、別製品の自動化は対象外。
-- `skills/setup-task-bot/SKILL.md` が設定を担当し、同梱の `skills/poteto-mode/SKILL.md` を参照する。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
-- `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用に本人回答を作らない。
+- `skills/setup-task-bot/SKILL.md` が設定を担当し、同梱の `skills/poteto-mode/SKILL.md` を参照する。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Human Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
+- `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用にオーナーの回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
 ## 0.3.1 開発版の確認（3588ff6）
@@ -20,14 +20,14 @@
 - README の見出し順、共通手順と例の出現回数を照合し、CLI のコードブロックを一時 HOME で実行した。main の取得元と Claude Code の marketplace がともに 3588ff6、CLI と有効なプラグインがともに 0.3.1。通常シェルは Orca の一覧に自分を示す Bot がなく、作成前に拒否された。
 - Claude Code 2.1.346 で隔離導入したキャッシュを認証済み CLI に `--plugin-dir` で渡した。個人設定の読み込みを制限し、Bash の許可は create に限定した。新しい setup-task-bot と poteto-mode を検出した。前者を `--name Shop --repo ~/shop --agent claude` で呼び、引数記録用ラッパーから隔離 HOME の実 CLI に渡した。先に試した --name 重複はそのまま届き、終了値 2、提案なし。正常時は configured、README からビルドした CLI で再送後も提案は計1件。
 - Orca 一覧、作成カード、確定と Bot ファイルは模擬。go test -count=1 ./...、go vet ./...、導入版での中断復帰、異なる Home・別名・既存 Bot の拒否、bridge 試験に合格。旧名の 0.3.0 模擬設定を 0.3.1 の doctor で読み、設定と提案のハッシュ不変を確認した。HOME は実体の絶対パスを使用した。doctor はシンボリックリンク経由の親ディレクトリを拒否する。
-- 旧名は過去版の検証記録と、既存設定の読取・競合検出・互換試験に残す。上流の同梱原文は変更なし。実 Home での本人操作、新規 Bot、Gate、Codex 実機は今回未検証。新規 Release は発行していない。
+- 旧名は過去版の検証記録と、既存設定の読取・競合検出・互換試験に残す。上流の同梱原文は変更なし。実 Home でのユーザーによる操作、新規 Bot、Human Gate、Codex 実機は今回未検証。新規 Release は発行していない。
 
 ## 0.2.0 の実行記録
 
 - [通常版 v0.2.0](https://github.com/ishii1648/pstack-orca/releases/tag/v0.2.0) と [release 実行](https://github.com/ishii1648/pstack-orca/actions/runs/49141878780) の対象は `cf3a894f6fd59d4183da36e5fe0024de65bdb19fca2bf5813130beabd756c761`。actionlint とローカルでの引数照合後に公開した。ビルドと両ファイルの添付は Actions で成功した。手動添付なし。
 - README の両章で同じ取得手順を使う。実ファイルの SHA-256 は `b32c089ecff5418fdcc290957cccf1b00bda2c6ac3a8ab4fb3b3c7dc79d5599e`。添付チェックサムと GitHub の digest に一致。実体は Mach-O arm64、権限 755。Go のない PATH で version が 0.2.0、bridge の模擬試験が成功。別途 go version -m で対象 SHA と vcs.modified=false を確認し、配布バイナリで設定の回帰試験に合格した。
 - 公開直前の 4917f6e から変わったのは README と workflow のみ。Claude Code の隔離導入版を認証済み CLI に --plugin-dir で渡し、/pstack-orca:setup-project-bot と /pstack-orca:poteto-mode を別々に読取実行した。両方が同じプラグインの Skill として列挙された。
-- 既存の専用 Claude Home は 4917f6e の同梱入口を絶対パスで参照し、事前ビルド済みの CLI で既存 Bot の init が review を返した。設定は未適用。Item 109 は両 Gate オフ、読取調査、予約なし、v5 done。実 Home でのスラッシュ起動、新規カードの本人確定、実 Bot への設定適用と作成後の連続実行は未確認。Codex は今回の実機試験対象外。
+- 既存の専用 Claude Home は 4917f6e の同梱入口を絶対パスで参照し、事前ビルド済みの CLI で既存 Bot の init が review を返した。設定は未適用。Item 109 は両方の Human Gate を無効にした状態、読取調査、予約なし、v5 done。実 Home でのスラッシュ起動、オーナーによる作成カードの確定、実 Bot への設定適用と作成後の連続実行は未確認。Codex は今回の実機試験対象外。
 
 ## 旧版 0.1 系の配布と実行の記録
 
@@ -50,7 +50,7 @@ claude -p --no-session-persistence --setting-sources project,local --strict-mcp-
 
 ### Claude Code の実 Item
 
-実機のテスト用リポジトリは毎回新規に作成した。依頼はローカルでの修正とテストまで。本人の判断を試験用に求めず、両 Gate を明示的にオフにした。README の試作 Gate ありの例とは条件が異なる。
+実機のテスト用リポジトリは毎回新規に作成した。依頼はローカルでの修正とテストまで。試験のためにオーナーに判断を求めず、両方の Human Gate を明示的にオフにした。README で試作完了時の Human Gate を有効にしている例とは条件が異なる。
 
 |版|操作と証拠|判定|
 |---|---|---|
@@ -65,6 +65,6 @@ claude -p --no-session-persistence --setting-sources project,local --strict-mcp-
 ### 模擬試験と残る確認
 
 - `verification/bridge-cli.sh "$BIN"` は導入版のコマンドにローカルの模擬 Item を接続する。同じ版からの同時予約は一方だけ成功し、再送を拒否して一度だけ完了した。
-- pkg/bridge の Go 試験で両 Gate の全組み合わせ、開始時設定の固定、提示順、差戻しと旧版拒否、試作変更時の後続失効、本人操作、待機解除の重複、停止中の通知拒否を確認した。実際の本人回答や実 PR は使っていない。
-- 本人 Gate の差戻し・再提示・承認、本人操作、待機イベントによる自動復帰、停止後の本人解除、中断して起動結果が不明な場合の復旧は実機未確認。失敗・中止の終了処理も実機未確認。両 Gate オフでの成功はこれらを証明しない。
+- pkg/bridge の Go 試験で試作と PR の Human Gate の全組み合わせ、開始時設定の固定、提示順、差戻しと旧版拒否、試作変更時の後続失効、ユーザーによる操作、待機解除の重複、停止中の通知拒否を確認した。実際のオーナーの回答や実 PR は使っていない。
+- Human Gate での差戻し・再提示・承認、ユーザーによる操作、待機イベントによる自動復帰、オーナーによる停止解除、中断して起動結果が不明な場合の復旧は実機未確認。失敗・中止の終了処理も実機未確認。両方の Human Gate を無効にした状態での成功はこれらを証明しない。
 - Cursor 専用の control-cli と deslop は利用できなかった。実 CLI、差分、go test、go vet で検証した。別ベンダーによる監査や Cursor 固有機能を実行したとは判定しない。

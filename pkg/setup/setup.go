@@ -34,21 +34,25 @@ type project struct {
 	} `json:"project"`
 }
 
-func (p project) block() string { return p.namedBlock("Task Bot") }
+func (p project) block() string { return p.namedBlock("Task Bot", false) }
 
-// Only use the previous label to recognize an existing, unmodified block.
-func (p project) namedBlock(label string) string {
+// Legacy wording is accepted only when the entire managed block matches.
+func (p project) namedBlock(label string, legacy bool) string {
+	gate, reply, instruction := "Human Gate", "オーナーの回答", "個別の指定"
+	if legacy {
+		gate, reply, instruction = "Gate", "本人回答", "本人の指定"
+	}
 	data, _ := json.Marshal(p)
 	if p.Agent != "" {
 		return begin + "\n" + string(data) + `
-既存の方針と権限を優先する。対象は repo に限定する。poteto-mode の依頼とその続報では、指定製品の有効な pstack-orca プラグインの poteto-mode を ` + label + ` 自身が実行する。Gate の初期値は project を使い、個別指定を優先する。進行は Orca Item に記録する。旧記録は変更しない。
+既存の方針と権限を優先する。対象は repo に限定する。poteto-mode の依頼とその続報では、指定製品の有効な pstack-orca プラグインの poteto-mode を ` + label + ` 自身が実行する。` + gate + ` の初期値は project を使い、個別指定を優先する。進行は Orca Item に記録する。旧記録は変更しない。
 ` + end + "\n"
 	}
 	return begin + "\n" + string(data) + `
 既存方針と読み取り専用の制約を常に優先する。この設定は権限を追加しない。競合・対象不明なら停止する。
-許可範囲内で ` + label + ` として依頼・続報・担当報告・本人回答・再開のたびに skill の絶対パスを読み適用する。
-repo だけを対象とし state/item-番号.json に記録する。start に project を転記し、依頼指定優先、未設定 Gate は保留する。
-本人の指定がなくても Codex Worker に worker.md で poteto-mode を適用する。変更・push・PR・公開・マージの権限を推定しない。
+許可範囲内で ` + label + ` として依頼・続報・担当報告・` + reply + `・再開のたびに skill の絶対パスを読み適用する。
+repo だけを対象とし state/item-番号.json に記録する。start に project を転記し、依頼指定優先、未設定 ` + gate + ` は保留する。
+` + instruction + `がなくても Codex Worker に worker.md で poteto-mode を適用する。変更・push・PR・公開・マージの権限を推定しない。
 ` + end + "\n"
 }
 
@@ -69,7 +73,10 @@ func (p project) render(old string) (string, error) {
 		var valid bool
 		suffix, valid = strings.CutPrefix(old, prefix+prev.block())
 		if !valid {
-			suffix, valid = strings.CutPrefix(old, prefix+prev.namedBlock("Project Bot"))
+			suffix, valid = strings.CutPrefix(old, prefix+prev.namedBlock("Task Bot", true))
+		}
+		if !valid {
+			suffix, valid = strings.CutPrefix(old, prefix+prev.namedBlock("Project Bot", true))
 		}
 		if !valid {
 			return "", errors.New("conflicting SOUL.md managed content")
@@ -246,8 +253,8 @@ func Run(args []string) error {
 	fresh := f.Bool("new", false, "offer once from Bot chat or reconcile creation")
 	f.StringVar(&p.Repo, "repo", "", "absolute Git root")
 	f.StringVar(&p.Skill, "skill", "", "absolute poteto-mode/SKILL.md")
-	f.BoolVar(&p.Gates.Proto, "proto", true, "Prototype Gate")
-	f.BoolVar(&p.Gates.PR, "pr", false, "PR Open Gate")
+	f.BoolVar(&p.Gates.Proto, "proto", true, "Human Gate at prototype completion")
+	f.BoolVar(&p.Gates.PR, "pr", false, "Human Gate at PR open")
 	f.StringVar(&apply, "apply", "", "reviewed SOUL.md plan digest")
 	if err := f.Parse(args[1:]); err != nil {
 		return err

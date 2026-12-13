@@ -96,8 +96,8 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	r.Token = fmt.Sprintf("%x", nonce)
 	r.Project = p
 	r.Caller = origin
-	purpose := fmt.Sprintf("Task Bot として %s の依頼を扱う。本人が許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
-	does := "初期設定後は既存制約と許可の範囲で Task Bot 自身が poteto-mode を実行する。Gate は管理区間の設定に従う。"
+	purpose := fmt.Sprintf("Task Bot として %s の依頼を扱う。オーナーが許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
+	does := "初期設定後は既存制約と許可の範囲で Task Bot 自身が poteto-mode を実行する。Human Gate は管理区間の設定に従う。"
 	if len(utf16.Encode([]rune(purpose))) > 1000 || len(utf16.Encode([]rune(does))) > 500 {
 		return "", errors.New("proposal exceeds Orca field limit")
 	}
@@ -112,7 +112,7 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	if err = f.Sync(); err != nil {
 		return "", err
 	}
-	out, err := orcaSetup("bot", "create", "--offer", "--name", p.Bot.Name, "--agent", p.Agent, "--purpose", purpose, "--does", does, "--reports", "設定状況、検証結果、未確認事項を本人に報告する。")
+	out, err := orcaSetup("bot", "create", "--offer", "--name", p.Bot.Name, "--agent", p.Agent, "--purpose", purpose, "--does", does, "--reports", "設定状況、検証結果、未確認事項をオーナーに報告する。")
 	var result struct {
 		OK     bool
 		Result struct{ Offered bool }
