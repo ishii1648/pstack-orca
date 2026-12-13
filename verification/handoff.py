@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -32,8 +33,13 @@ def mock():
     current = os.environ["CURRENT"]
     if args[:2] == ["bot", "list"]:
         result = {"bots": [dict(b, self=b["id"] == current) for b in bots]}
+    elif args[:2] == ["project", "list"]:
+        result = {"projects": read(h / "projects")}
+    elif args[:2] == ["project", "setups"]:
+        assert value("--host") == "local"
+        result = {"setups": read(h / "setups")}
     elif args[:3] == ["bot", "create", "--offer"]:
-        assert current == "source"
+        assert current == "source" or current.startswith("target")
         write(
             h / "offers",
             read(h / "offers")
@@ -125,6 +131,7 @@ def verify(h, binary, plugin, agent):
         return dict(
             os.environ,
             HOME=str(h),
+            ORCA_USER_DATA_PATH=str(h / "profile"),
             PATH=str(h) + ":/usr/bin:/bin",
             PSTACK_ORCA_PLUGIN_ROOT=plugin,
             CURRENT=current,
@@ -132,17 +139,20 @@ def verify(h, binary, plugin, agent):
             PSTACK_ORCA_BOT="other",
         )
 
-    def run(*args, current="source", drop="", fail=False):
+    def run(*args, current="source", drop="", fail=False, cwd=None):
         r = subprocess.run(
             [binary, *args],
             env=environment(current, drop),
+            cwd=cwd,
             capture_output=True,
             text=True,
             check=False,
         )
         assert r.returncode == (2 if fail else 0), (args, r.stdout, r.stderr)
-        if not fail:
-            return json.loads(r.stdout.split("\n\npstack-orca/v1 ")[-1])
+        if fail:
+            assert not r.stdout and r.stderr
+            return r.stderr
+        return json.loads(r.stdout.split("\n\npstack-orca/v1 ")[-1])
 
     def create(key, mode):
         return [
@@ -193,6 +203,50 @@ def verify(h, binary, plugin, agent):
     write(h / "bots", source)
     assert not read(h / "offers") and not read(h / "items")
     print(agent, "fixture: shell and Project rejected before input or handoff, 0/1/2 Bots")
+
+    # Manual Home with a profile binding. A single unrelated checkout or a
+    # skill project is never sufficient, even when running in that checkout.
+    folder = h / ".orca" / "bots" / "manual"
+    folder.mkdir(parents=True)
+    write(folder / "bot.json", dict(source[0], skillProjects=["repo"]))
+    (folder / "SOUL.md").write_text("See " + str(h / "shop"))
+    profile = h / "profile"
+    db = profile / "profiles" / "local-default" / "profile-state.db"
+    db.parent.mkdir(parents=True)
+    write(profile / "orca-profile-index.json", {"activeProfileId": "local-default"})
+
+    def bind(bot_id, project_id=None):
+        rows = [dict(b, hostId="local") for b in read(h / "bots")]
+        if project_id:
+            next(b for b in rows if b["id"] == bot_id)["projectId"] = project_id
+        with sqlite3.connect(db) as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS profile_state_documents "
+                         "(domain TEXT PRIMARY KEY, domain_version INTEGER, payload TEXT)")
+            conn.execute("REPLACE INTO profile_state_documents VALUES ('bots',1,?)",
+                         (json.dumps(rows),))
+        conn.close()
+
+    project = dict(id="project", kind="git", sourceRepoIds=["repo"])
+    setup = dict(projectId="project", repoId="repo", hostId="local",
+                 kind="git", setupState="ready", path=str(h / "shop"))
+    write(h / "projects", [project])
+    write(h / "setups", [setup])
+    bind("source")
+    assert "--repo" in run("create", "text", fail=True, cwd=h / "shop")
+    bind("source", "project")
+    for setups in ([], [setup, dict(setup, repoId="other")],
+                   [dict(setup, setupState="error")], [dict(setup, hostId="remote")],
+                   [dict(setup, kind="folder")], [dict(setup, path=str(folder))]):
+        write(h / "setups", setups)
+        assert "--repo" in run("create", "--project", fail=True, cwd=folder)
+    write(h / "setups", [setup])
+    write(h / "projects", [dict(project, members=[{"repoId": "other"}])])
+    assert "--repo" in run("create", "--project", "text", fail=True, cwd=folder)
+    write(h / "projects", [project])
+    for path in (folder, h / "missing", "relative"):
+        assert "--repo" in run("create", "--project", "--repo", str(path), fail=True, cwd=folder)
+    assert not root.exists() and not read(h / "offers")
+    print(agent, "fixture: missing, unrelated, ambiguous and invalid targets fail before reservation")
 
     task = "  read only\n'--mode project' $(echo unsafe)\n\n"
     (h / "task").write_text(task)
@@ -328,7 +382,22 @@ def verify(h, binary, plugin, agent):
     run(*short, fail=True)
     run(*short, " ", fail=True)
     run(*short, "--project", "--project", fail=True)
-    offered = run(*short, task)
+    write(h / "setups", [dict(setup, path=str(repo))])
+    # An explicit commit destination must match both the registered Project
+    # and git origin. A link alone or two declarations cannot select a repo.
+    bind("source")
+    url = "https://github.com/example/demo"
+    write(h / "projects", [dict(project, gitRemoteIdentity={"canonicalKey": "github.com/example/demo"})])
+    declaration = "- コミット先を " + url + " とする。"
+    for text in [url, declaration, declaration + "\n" + declaration]:
+        (folder / "SOUL.md").write_text(text)
+        assert "--repo" in run("create", task, cwd=folder, fail=True)
+    subprocess.run(["git", "-C", repo, "remote", "add", "origin", url + ".git"], check=True)
+    (folder / "SOUL.md").write_text(declaration)
+    offered = run("create", task, cwd=folder)
+    (folder / "SOUL.md").write_text("manual")
+    bind("source", "project")
+    write(h / "projects", [project])
     key = offered["request"]
     assert offered["status"] == "offered" and len(read(h / "offers")) == 8
     assert run(*short, task)["status"] == "unconfirmed"
@@ -348,24 +417,47 @@ def verify(h, binary, plugin, agent):
     owner, _ = accept(h, 7)
     assert run("receive", "--request", key, current=owner)["task"] == task
     assert run(*short, task)["status"] == "accepted"
+    # A conflicting binding cannot override an explicit --repo.
+    write(h / "setups", [setup])
     assert run(*short, task, "--request", "another")["status"] == "offered"
-    race([*short, "--project"], "source", "offered")
+    assert read(root / "another.json")["Request"]["Repo"] == str(repo)
+    write(h / "setups", [dict(setup, path=str(repo))])
+    race(["create", "--project"], "source", "offered")
+    run_id, = [p.stem for p in root.glob("*.json") if read(p)["Request"]["Name"] == "demo"]
     assert read(h / "offers")[9]["name"] == "demo"
     assert "receive" not in read(h / "offers")[9]["purpose"]
-    accept(h, 9)
-    assert run(*short, "--project")["status"] == "confirmed"
+    no_task, _ = accept(h, 9)
+    assert not read(root / (run_id + ".json"))["Target"]
     run(*short, "--project", task, fail=True)
     other = h / "other" / "demo"
     subprocess.run(["git", "init", "-q", other], check=True)
     run("create", "--project", "--repo", str(other), fail=True)
     first_task = ["create", "--project", task, "--repo", str(h / "third")]
     subprocess.run(["git", "init", "-q", h / "third"], check=True)
-    key = run(*first_task)["request"]
+    write(h / "setups", [dict(setup, path=str(h / "third"))])
+    key = run("create", "--project", task, cwd=folder)["request"]
     owner, _ = accept(h, 10)
     assert run("receive", "--request", key, current=owner)["task"] == task
     assert run(*first_task)["status"] == "accepted"
     assert len(read(h / "items")) == 7 and len(read(h / "offers")) == 11
-    assert all(line.startswith(("bot list ", "bot create --offer", "bot item "))
+    # Both a received Bot and a newly created no-task Project can originate a
+    # Standalone. Only the former has a recorded target ID at this point.
+    for current, expected in [(owner, h / "third"), (no_task, repo)]:
+        bind(current)
+        bot_home = h / ".orca" / "bots" / current
+        next_task = "follow-up " + current
+        reply = run("create", next_task, current=current, cwd=bot_home)
+        assert reply["status"] == "offered"
+        assert run("create", next_task, "--repo", str(expected),
+                   current=current)["status"] == "unconfirmed"
+        before = {p.name: p.read_bytes() for p in root.iterdir()}
+        bind(current, "project")
+        write(h / "setups", [setup])
+        assert "--repo" in run("create", "conflict", current=current, fail=True)
+        assert before == {p.name: p.read_bytes() for p in root.iterdir()}
+    assert run(*short, "--project")["status"] == "confirmed"
+    assert len(read(h / "offers")) == 13
+    assert all(line.startswith(("bot list ", "bot create --offer", "bot item ", "project list ", "project setups "))
                for line in calls.read_text().splitlines())
     print(agent, "fixture: short/explicit Project and Standalone, seven Items, concurrent replay safe")
 

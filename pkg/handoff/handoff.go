@@ -84,7 +84,7 @@ func (d delivery) purpose() string {
 	return text
 }
 
-var needHome = errors.New("open an existing active local Orca Bot Home (Claude Code or Codex) and run the command there; for create, specify --repo /absolute/git/root")
+var needHome = errors.New("open an existing active local Orca Bot Home (Claude Code or Codex) and run the command there")
 
 // Only Orca identifies the calling Bot. Check before reading task files, resolving
 // the repository or touching the handoff directory.
@@ -109,6 +109,14 @@ func currentBot(bots []bot) (bot, []string, error) {
 	return self, ids, nil
 }
 
+func privateDirectory(root string) error {
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return conflict
+	}
+	return nil
+}
+
 func Run(args []string) error {
 	if len(args) == 0 || (args[0] != "create" && args[0] != "receive") {
 		return usage
@@ -131,7 +139,7 @@ func Run(args []string) error {
 	var q request
 	create := args[0] == "create"
 	if create {
-		q, err = parse(args[1:])
+		q, err = parse(args[1:], self)
 		if err != nil {
 			return err
 		}
@@ -151,9 +159,8 @@ func Run(args []string) error {
 			return err
 		}
 	}
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() || info.Mode().Perm() != 0700 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
-		return conflict
+	if err := privateDirectory(root); err != nil {
+		return err
 	}
 	lock, err := os.Open(root)
 	if err != nil {

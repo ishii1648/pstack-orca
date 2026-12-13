@@ -18,8 +18,8 @@ func TestShort(t *testing.T) {
 	os.Unsetenv("GIT_DIR")
 	os.Unsetenv("GIT_WORK_TREE")
 	repo := filepath.Join(home, "shop")
-	bot := filepath.Join(home, ".orca", "bots", "source")
-	for _, path := range []string{repo, bot} {
+	botDir := filepath.Join(home, ".orca", "bots", "source")
+	for _, path := range []string{repo, botDir} {
 		if err := exec.Command("git", "init", "-q", path).Run(); err != nil {
 			t.Fatal(err)
 		}
@@ -40,34 +40,39 @@ func TestShort(t *testing.T) {
 		t.Fatal(err)
 	}
 	change(sub)
+	// Being in a Git checkout does not assign it to the caller.
+	parseShort := func(args []string) (request, error) { return parse(args, bot{ID: "unknown"}) }
 	text := "  --project 'hello' $(date)\n次の行\n"
-	q, err := parse([]string{text})
+	if _, e := parseShort([]string{text}); e != needRepo {
+		t.Fatal(e)
+	}
+	q, err := parseShort([]string{text, "--repo", repo})
 	if err != nil || q.Mode != "standalone" || q.Task != text || q.Repo != repo {
 		t.Fatal(q, err)
 	}
-	same, err := parse([]string{"--repo", repo, text})
+	same, err := parseShort([]string{"--repo", repo, text})
 	if err != nil || same != q {
 		t.Fatal(same, err)
 	}
-	p, err := parse([]string{"--project"})
+	p, err := parseShort([]string{"--project", "--repo", repo})
 	if err != nil || p.Mode != "project" || p.Task != "" || p.Name != "shop" {
 		t.Fatal(p, err)
 	}
-	with, err := parse([]string{"--project", text})
+	with, err := parseShort([]string{"--project", text, "--repo", repo})
 	if err != nil || p.ID != with.ID || with.Task != text {
 		t.Fatal(with, err)
 	}
-	for _, args := range [][]string{nil, {"--project", " "}, {"--project", "--project"}, {"--unknown"}, {"a", "b"}, {"--repo", repo, "--repo", repo, text}, {"--repo", bot, text}} {
-		if _, e := parse(args); e == nil {
+	for _, args := range [][]string{nil, {"--project", " "}, {"--project", "--project"}, {"--unknown"}, {"a", "b"}, {"--repo", repo, "--repo", repo, text}, {"--repo", botDir, text}} {
+		if _, e := parseShort(args); e == nil {
 			t.Fatal(args)
 		}
 	}
-	for _, dir := range []string{home, bot} {
+	for _, dir := range []string{home, botDir} {
 		change(dir)
-		if _, e := parse([]string{text}); e != needRepo {
+		if _, e := parseShort([]string{text}); e != needRepo {
 			t.Fatal(e)
 		}
-		if got, e := parse([]string{text, "--repo", repo}); e != nil || got != q {
+		if got, e := parseShort([]string{text, "--repo", repo}); e != nil || got != q {
 			t.Fatal(got, e)
 		}
 	}

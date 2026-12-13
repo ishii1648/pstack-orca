@@ -8,6 +8,8 @@
 
 ## インストール
 
+ここでは公開版 **v0.7.1** を導入します。Home での `--repo` 自動判定は **main 開発版のみ** です。開発版を使う場合は Go 1.22 以上を用意し、main のリポジトリ直下で `GOBIN="$HOME/.local/bin" go install ./cmd/pstack-orca` を実行し、下のバイナリ導入を省略してプラグインの参照先も `#main` または `--ref main` に替えてください。両版の表示は 0.7.1 です。
+
 ### CLI（macOS arm64）
 
 Orca と同じユーザーで [v0.7.1](https://github.com/ishii1648/pstack-orca/releases/tag/v0.7.1) をダウンロードし、SHA-256 を照合してから配置します。
@@ -51,12 +53,16 @@ codex plugin list --marketplace pstack-orca --json
 
 ## 使い方
 
-**既存のローカル Orca Bot の Home チャット**で実行します。通常シェルや Bot 外の Project からは作成できません。`/src/shop` は対象リポジトリの Git ルートの絶対パスに置き換えてください。Bot Home 自体は指定できません。
+**既存のローカル Orca Bot の Home チャット**で実行します。通常シェルや Bot 外の Project からは作成できません。
+
+main では担当リポジトリを一意に確認できるとき、次のように呼び出せます。
 
 | 用途 | Claude Code | Codex |
 | --- | --- | --- |
-| 継続利用する Project | `/pstack-orca:create-bot --project --repo /src/shop` | `$create-bot --project --repo /src/shop` |
-| 初回依頼付きの Project | `/pstack-orca:create-bot --project --repo /src/shop "注文数を集計して"` | `$create-bot --project --repo /src/shop "注文数を集計して"` |
-| 1依頼専用の Standalone | `/pstack-orca:create-bot --repo /src/shop "検索結果が重複する原因を調べて"` | `$create-bot --repo /src/shop "検索結果が重複する原因を調べて"` |
+| 継続利用する Project | `/pstack-orca:create-bot --project` | `$create-bot --project` |
+| 初回依頼付きの Project | `/pstack-orca:create-bot --project "注文数を集計して"` | `$create-bot --project "注文数を集計して"` |
+| 1依頼専用の Standalone | `/pstack-orca:create-bot "検索結果の重複を調べて"` | `$create-bot "検索結果の重複を調べて"` |
 
-カードを確認して **Create bot** を選ぶと、初回依頼があれば作成先で始まります。既存 Bot に直接依頼するには、その Home で `/pstack-orca:poteto-mode` または `$poteto-mode` を使います。
+**公開版 v0.7.1 を Home で使う場合**や、担当先が未設定・複数・不明の場合は、`$create-bot --project --repo /src/shop` のように Git ルートの絶対パスを指定します。Claude Code でも同じ引数を使えます。明示した対象を優先し、不正な指定や Home 自体は拒否します。
+
+カードで **Create bot** を選ぶと、初回依頼があれば作成先で始まります。既存 Bot への直接依頼はその Home で `/pstack-orca:poteto-mode` または `$poteto-mode` を使います。

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -13,7 +12,7 @@ import (
 
 var needRepo = errors.New("cannot identify the target repository; specify --repo /absolute/git/root")
 
-func shortRequest(args []string) (request, error) {
+func shortRequest(args []string, self bot) (request, error) {
 	q := request{Mode: "standalone"}
 	project := false
 	for len(args) > 0 {
@@ -44,19 +43,14 @@ func shortRequest(args []string) (request, error) {
 	if !project && q.Task == "" {
 		return q, usage
 	}
+	var repo string
+	var err error
 	if q.Repo == "" {
-		cwd, e := os.Getwd()
-		if e != nil || inBotHome(cwd) || os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" {
-			return q, needRepo
-		}
-		out, e := exec.Command("git", "rev-parse", "--show-toplevel").Output()
-		if e != nil {
-			return q, needRepo
-		}
-		q.Repo = strings.TrimSuffix(string(out), "\n")
+		repo, err = assignedRoot(self)
+	} else {
+		repo, err = TargetRoot(q.Repo)
 	}
-	repo, e := TargetRoot(q.Repo)
-	if e != nil {
+	if err != nil || !safePath.MatchString(repo) {
 		return q, needRepo
 	}
 	q.Repo = repo

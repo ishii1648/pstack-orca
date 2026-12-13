@@ -19,7 +19,7 @@ var idPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`)
 var namePattern = regexp.MustCompile(`^[\pL\pN][\pL\pN._-]{0,48}$`)
 var safePath = regexp.MustCompile(`^/[\pL\pN._/-]+$`)
 
-func parse(args []string) (request, error) {
+func parse(args []string, self bot) (request, error) {
 	explicit := false
 	for i := 0; i < len(args); i += 2 {
 		switch args[i] {
@@ -28,7 +28,7 @@ func parse(args []string) (request, error) {
 		}
 	}
 	if !explicit {
-		return shortRequest(args)
+		return shortRequest(args, self)
 	}
 	var q request
 	var file string
@@ -62,8 +62,8 @@ func parse(args []string) (request, error) {
 	if file != "" && strings.TrimSpace(q.Task) == "" {
 		return q, usage
 	}
-	repo, err := filepath.EvalSymlinks(q.Repo)
-	if err != nil || !gitRoot(repo) {
+	repo, err := TargetRoot(q.Repo)
+	if err != nil {
 		return q, needRepo
 	}
 	q.Repo = repo
