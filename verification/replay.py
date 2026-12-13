@@ -15,11 +15,20 @@ def main(journal):
     item = json.loads(subprocess.check_output([
         "orca", "bot", "item", "show", str(request["item"]), "--json"]))["result"]["item"]
     links = [link for link in item["links"] if link["kind"] == "dispatch"]
-    assert len(links) == 1 and item["status"] == "done"
-    link = links[0]
-    assert link["state"] == "completed"
-    assert link["ref"] == source["done"]["research"]["id"]
-    assert link["latest"] == source["done"]["fix"]["id"]
+    assert item["status"] == "done" and all(row["state"] == "completed" for row in links)
+    first = source["done"]["research"]["id"]
+    second = source["done"]["fix"]["id"]
+    by_ref = {row["ref"]: row for row in links}
+    assert len(links) == len(by_ref)
+    if len(links) == 1:
+        link = by_ref[first]
+        assert link["latest"] == second
+    else:
+        assert set(by_ref) == {first, second}
+        link = by_ref[second]
+        assert by_ref[first]["settledAt"] <= link["startedAt"]
+        assert first in link["report"]["body"]
+        assert source["done"]["research"]["revision"] in link["report"]["body"]
     root = Path(request["scope"])
     digest = hashlib.sha256((root / "calc.py").read_bytes()).hexdigest()
     assert digest == source["result"]["revision"] and digest in link["report"]["body"]

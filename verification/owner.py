@@ -9,13 +9,16 @@ from pathlib import Path
 
 from e2e import BOT, REQUEST
 
+sys.path.insert(0, str(BOT.parent))
+from bot import presentation_matches
+
 
 def replay(item, question, reply, target, kind):
     version = hashlib.sha256(target.read_bytes()).hexdigest()
     rows = json.loads(subprocess.check_output(["orca", "bot", "item", "show", str(item), "--json"]))
     events = {r["id"]: r for r in rows["result"]["events"]}
     context = events[question]["data"]["ask"]["context"]
-    if str(target) not in context or version not in context:
+    if not presentation_matches(context, str(target), version):
         raise ValueError("not the presented file")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "task.json"

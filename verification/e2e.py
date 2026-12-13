@@ -232,6 +232,55 @@ class Trial(unittest.TestCase):
         self.assertIn("research", self.state["ready"])
         self.send("permission", operation={}, actor="owner", source="q", evidence="none", reject=True)
 
+    def test_path_binding(self):
+        import hashlib
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder:
+            shown = Path(folder) / "demo file.py"
+            shown.write_text("trial")
+            revision = hashlib.sha256(shown.read_bytes()).hexdigest()
+            target = str(shown.resolve())
+            self.start(task={"proto": True})
+            self.send("present", key="q", **(card("proto", revision) | {"target": target}))
+            answer = dict(gate="proto", card="q", target=target, revision=revision,
+                          actor="owner", source="a", decision="approve")
+
+            def prompt(context):
+                self.fake_orca([dict(id="q", actor=dict(kind="bot"), data=dict(ask=dict(context=context))),
+                                dict(id="a", actor=dict(kind="owner"), data=dict(answers="q", text="試作を承認"))])
+
+            for context in [f"{target}.bak {revision}", f"/prefix{target} {revision}",
+                            f"{target} {revision}0", f"{target} old-version"]:
+                prompt(context)
+                self.send("answer", reject=True, **answer)
+            prompt(f"対象 {shown} 版 {revision}。")
+            shown.write_text("changed")
+            self.send("answer", reject=True, **answer)
+            shown.write_text("trial")
+            self.send("answer", **answer)
+            self.assertIn("proto", self.state["approved"])
+
+    def test_wait_status(self):
+        self.fake_orca([])
+        link = dict(kind="automation", ref="w", active=True)
+        event = dict(kind="wait_ended", actor={"kind": "orca"}, data={"id": "w", "runId": "run"})
+        result = dict(item=dict(number=1, links=[link]), events=[])
+
+        def expect(status, code):
+            (Path(self.tmp.name) / "item.json").write_text(json.dumps(dict(result=result)))
+            run = subprocess.run([sys.executable, str(BOT.with_name("wait_status.py")), "1", "w"],
+                                 text=True, capture_output=True)
+            self.assertEqual((run.stdout.strip(), run.returncode), (status, code))
+
+        expect("active", 1)
+        link["active"] = False
+        expect("unknown", 2)
+        result["events"].append(event)
+        expect("ended", 0)
+        result["item"]["links"].append(dict(kind="automation", ref="other", active=True))
+        expect("active", 1)
+        result["item"]["links"].remove(link)
+        expect("unknown", 2)
+
     def test_concurrency(self):
         self.start()
         children = [subprocess.Popen([sys.executable, str(BOT), str(self.path)],

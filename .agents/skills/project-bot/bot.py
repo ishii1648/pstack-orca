@@ -1,7 +1,9 @@
 """One trusted Orca coordinator writes one private task journal."""
 import fcntl
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,12 +123,32 @@ def item_events(s):
     return {row["id"]: row for row in result["events"]}
 
 
+def presentation_matches(context, target, revision):
+    def contains(value):
+        return re.search(r"(?:^|[\s「（、。])" + re.escape(value) + r"(?=$|[\s」）、。])", context) is not None
+
+    if not contains(revision):
+        return False
+    exact = contains(target)
+    if not target.startswith(("/tmp/", "/private/tmp/")) or not re.fullmatch("[0-9a-f]{64}", revision):
+        return exact
+    path = Path(target)
+    if not path.is_file() or path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != revision:
+        return False
+    if exact:
+        return True
+    if Path("/tmp").resolve() != Path("/private/tmp"):
+        return False
+    alias = target.removeprefix("/private") if target.startswith("/private/tmp/") else "/private" + target
+    return contains(alias) and path.samefile(alias)
+
+
 def owner_reply(s, e, question, label, target, revision):
     events = item_events(s)
     prompt = events[question]
     answer = events[e["source"]]
     context = prompt["data"]["ask"]["context"]
-    require(prompt["actor"]["kind"] == "bot" and target in context and revision in context, "presentation")
+    require(prompt["actor"]["kind"] == "bot" and presentation_matches(context, target, revision), "presentation")
     require(answer["actor"]["kind"] == "owner" and answer["data"]["answers"] == question
             and answer["data"]["text"] == label, "owner reply")
     require(not any(row.get("source") == e["source"] for row in s["history"]), "used reply")
