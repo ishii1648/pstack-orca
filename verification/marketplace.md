@@ -15,6 +15,13 @@
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用に本人回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
+## 0.3.1 開発版の確認（3588ff6）
+
+- README の見出し順、共通手順と例の出現回数を照合し、CLI のコードブロックを一時 HOME で実行した。main の取得元と Claude Code の marketplace がともに 3588ff6、CLI と有効なプラグインがともに 0.3.1。通常シェルは Orca の一覧に自分を示す Bot がなく、作成前に拒否された。
+- Claude Code 2.1.346 で隔離導入したキャッシュを認証済み CLI に `--plugin-dir` で渡した。個人設定の読み込みを制限し、Bash の許可は create に限定した。新しい setup-task-bot と poteto-mode を検出した。前者を `--name Shop --repo ~/shop --agent claude` で呼び、引数記録用ラッパーから隔離 HOME の実 CLI に渡した。先に試した --name 重複はそのまま届き、終了値 2、提案なし。正常時は configured、README からビルドした CLI で再送後も提案は計1件。
+- Orca 一覧、作成カード、確定と Bot ファイルは模擬。go test -count=1 ./...、go vet ./...、導入版での中断復帰、異なる Home・別名・既存 Bot の拒否、bridge 試験に合格。旧名の 0.3.0 模擬設定を 0.3.1 の doctor で読み、設定と提案のハッシュ不変を確認した。HOME は実体の絶対パスを使用した。doctor はシンボリックリンク経由の親ディレクトリを拒否する。
+- 旧名は過去版の検証記録と、既存設定の読取・競合検出・互換試験に残す。上流の同梱原文は変更なし。実 Home での本人操作、新規 Bot、Gate、Codex 実機は今回未検証。新規 Release は発行していない。
+
 ## 0.2.0 の実行記録
 
 - [通常版 v0.2.0](https://github.com/ishii1648/pstack-orca/releases/tag/v0.2.0) と [release 実行](https://github.com/ishii1648/pstack-orca/actions/runs/49141878780) の対象は `cf3a894f6fd59d4183da36e5fe0024de65bdb19fca2bf5813130beabd756c761`。actionlint とローカルでの引数照合後に公開した。ビルドと両ファイルの添付は Actions で成功した。手動添付なし。
