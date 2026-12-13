@@ -3,3 +3,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T17:25:30Z	package	原文を共通パッケージに置く	製品別に加工すると差分が増える	verification/upstream.sh	原文一致
 2026-12-13T17:25:30Z	bridge	Item の版で操作を予約する	別のジョブ管理と再試行判断を取り除く	plugins/pstack-orca/bridge_test.go	Go 試験成功、実 Item 未確認
 2026-12-13T17:28:15Z	layout	両コマンドを cmd と pkg に分離	配布先だけでビルドするためプラグインに go.mod を置く	plugins/pstack-orca/pkg/bridge/bridge_test.go	移動前後の試験成功
+2026-12-13T17:31:56Z	launch	予約前に対象と管理者を確認する	未登録パスを渡すと Worker が起動しなかった	plugins/pstack-orca/orca.md	0.1.1 で未実行確認後 current で復旧、0.1.2 に反映
