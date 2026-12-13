@@ -4,9 +4,27 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
 	"strings"
 	"testing"
 )
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "cli")
+	must(err)
+	bin := os.Getenv("PSTACK_ORCA_TEST_BIN")
+	if bin == "" {
+		bin = filepath.Join(dir, "pstack-orca")
+		command("..", "go", "build", "-o", bin, ".")
+	} else {
+		require(filepath.IsAbs(bin), "absolute binary required")
+		must(os.Symlink(bin, filepath.Join(dir, "pstack-orca")))
+	}
+	must(os.Setenv("PATH", dir+":"+os.Getenv("PATH")))
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
 
 func TestSetup(t *testing.T) {
 	home, err := filepath.EvalSymlinks(t.TempDir())
@@ -20,11 +38,6 @@ func TestSetup(t *testing.T) {
 	command(home, "git", "init", "-q")
 	skill, err := filepath.Abs("../.agents/skills/project-bot/SKILL.md")
 	must(err)
-	base := home + "/.agents/skills/poteto-mode/"
-	for _, file := range []string{"worker.md", "SKILL.md", "agents/poteto-agent.md", "playbooks/feature.md", "playbooks/bug-fix.md", "playbooks/investigation.md"} {
-		must(os.MkdirAll(filepath.Dir(base+file), 0700))
-		write(base+file, []byte("## Codex execution rules\n"))
-	}
 	must(os.Symlink("/usr/bin/true", home+"/codex"))
 	must(os.WriteFile(home+"/orca", []byte(`#!/bin/sh
 set -eu
@@ -144,12 +157,9 @@ esac
 	plan = run("review", "init", "--id", "added")
 	run("configured", "init", "--id", "added", "--apply", plan.str("apply"))
 	run("configured", "doctor", "--id", "added")
-	write(base+"SKILL.md", []byte("Cursor only"))
-	run("reject", "doctor", "--id", "added")
-	write(base+"SKILL.md", []byte("## Codex execution rules"))
-	must(os.Remove(base + "worker.md"))
-	run("reject", "doctor", "--id", "added")
-	if string(read(path)) != saved {
-		t.Fatal("unexpected changes")
-	}
+	run("reject", "doctor", "--id", "added", "--agent", "unknown")
+	must(os.Symlink("/usr/bin/true", home+"/claude"))
+	plan = run("review", "init", "--id", "added", "--agent", "claude")
+	run("configured", "init", "--id", "added", "--agent", "claude", "--apply", plan.str("apply"))
+	run("configured", "doctor", "--id", "added", "--agent", "claude")
 }

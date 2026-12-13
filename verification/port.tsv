@@ -1,0 +1,4 @@
+ts	phase	decision	why	evidence	result
+2026-12-13T17:25:30Z	frame	Project Bot と Worker の入口を分ける	上流の判断を二重に実行しない	docs/requirements.md	db78e0f
+2026-12-13T17:25:30Z	package	原文を共通パッケージに置く	製品別に加工すると差分が増える	verification/upstream.sh	原文一致
+2026-12-13T17:25:30Z	bridge	Item の版で操作を予約する	別のジョブ管理と再試行判断を取り除く	plugins/pstack-orca/bridge_test.go	Go 試験成功、実 Item 未確認

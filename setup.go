@@ -23,6 +23,7 @@ type botIdentity struct {
 	Name string `json:"name"`
 }
 type project struct {
+	Agent string      `json:"agent,omitempty"`
 	Bot   botIdentity `json:"bot"`
 	Repo  string      `json:"repo"`
 	Skill string      `json:"skill"`
@@ -35,6 +36,11 @@ type project struct {
 
 func (p project) block() string {
 	data, _ := json.Marshal(p)
+	if p.Agent != "" {
+		return begin + "\n" + string(data) + `
+既存の方針と権限を優先する。対象は repo に限定する。poteto-mode の依頼とその続報では、指定製品の有効な pstack-orca プラグインの poteto-mode を Project Bot 自身が実行する。Gate の初期値は project を使い、個別指定を優先する。進行は Orca Item に記録する。旧記録は変更しない。
+` + end + "\n"
+	}
 	return begin + "\n" + string(data) + `
 既存方針と読み取り専用の制約を常に優先する。この設定は権限を追加しない。競合・対象不明なら停止する。
 許可範囲内で Project Bot として依頼・続報・担当報告・本人回答・再開のたびに skill の絶対パスを読み適用する。
@@ -106,34 +112,20 @@ func directory(path string, private, create bool) error {
 	return nil
 }
 
-func (p project) dependencies(home string) error {
+func (p project) dependencies() error {
 	var issues []error
-	if _, err := exec.LookPath("codex"); err != nil {
+	if _, err := exec.LookPath(p.Agent); err != nil {
 		issues = append(issues, err)
 	}
 	top, err := exec.Command("git", "-C", p.Repo, "rev-parse", "--show-toplevel").Output()
 	if err != nil || strings.TrimSuffix(string(top), "\n") != p.Repo {
 		issues = append(issues, fmt.Errorf("expected Git root: %s", p.Repo))
 	}
-	for _, file := range []string{"SKILL.md", "worker.md", "events.md", "local.md"} {
-		path := filepath.Join(filepath.Dir(p.Skill), file)
-		data, err := regular(path)
-		if err != nil {
-			issues = append(issues, err)
-			continue
-		}
-		if file == "SKILL.md" && !strings.Contains(data, "\nname: project-bot\n") || file == "worker.md" && !strings.HasPrefix(data, "Read <HOME>/.agents/skills/poteto-mode/worker.md before anything else.") {
-			issues = append(issues, fmt.Errorf("unexpected project-bot file: %s", path))
-		}
-	}
-	for _, file := range []string{"SKILL.md", "worker.md", "agents/poteto-agent.md", "playbooks/investigation.md", "playbooks/bug-fix.md", "playbooks/feature.md"} {
-		path := filepath.Join(home, ".agents/skills/poteto-mode", file)
-		data, err := regular(path)
-		if err != nil {
-			issues = append(issues, err)
-		} else if file == "SKILL.md" && !strings.Contains(data, "## Codex execution rules") {
-			issues = append(issues, fmt.Errorf("missing Codex execution rules: %s", path))
-		}
+	data, err := regular(p.Skill)
+	if err != nil {
+		issues = append(issues, err)
+	} else if !strings.Contains(data, "name: project-bot\n") || !strings.Contains(data, "pstack-orca@pstack-orca") {
+		issues = append(issues, errors.New("invalid Project Bot adapter"))
 	}
 	return errors.Join(issues...)
 }
@@ -223,6 +215,7 @@ func setup(args []string) error {
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	var p project
 	var id, apply string
+	f.StringVar(&p.Agent, "agent", "codex", "codex or claude")
 	f.StringVar(&p.Bot.Name, "name", "", "exact local Bot name")
 	f.StringVar(&id, "id", "", "existing Bot ID")
 	fresh := f.Bool("new", false, "offer once from Bot chat or reconcile creation")
@@ -233,6 +226,9 @@ func setup(args []string) error {
 	f.StringVar(&apply, "apply", "", "reviewed SOUL.md plan digest")
 	if err := f.Parse(args[1:]); err != nil {
 		return err
+	}
+	if p.Agent != "codex" && p.Agent != "claude" {
+		return errors.New("invalid agent")
 	}
 	p.Bot.ID = botID(id)
 	home, err := os.UserHomeDir()
@@ -254,7 +250,7 @@ func setup(args []string) error {
 		}
 	}
 	bots, err := inventory()
-	if issues := errors.Join(err, p.dependencies(home)); issues != nil {
+	if issues := errors.Join(err, p.dependencies()); issues != nil {
 		return issues
 	}
 	var match rosterBot

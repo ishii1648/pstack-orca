@@ -1,27 +1,41 @@
-# Orca で Project Bot を使う
+# pstack-orca
 
-## インストール
+## Codex
 
-ローカルの Orca と Orca CLI、Git、Go 1.22 以降、Codex CLI を用意します。Codex 版 pstack を同じユーザーの `~/.agents/skills` に配置してください。Worker は `poteto-mode/worker.md` を使います。
+### インストール
 
-次の例は専用の checkout を保持します。同名の CLI がある場合は置き換える前に退避してください。
+Orca の Project Bot と Worker に Codex を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Codex CLI を用意し、同じユーザー環境ごとに実行します。
 
 ```sh
-mkdir -p "$HOME/src" "$HOME/.local/bin" "$HOME/.agents/skills"
-git clone https://github.com/ishii1648/pstack-orca.git "$HOME/src/pstack-orca"
-cd "$HOME/src/pstack-orca"
-GOBIN="$HOME/.local/bin" go install .
-ln -s "$PWD/.agents/skills/setup-project-bot" "$HOME/.agents/skills/setup-project-bot"
+codex plugin marketplace add ishii1648/pstack-orca
+codex plugin add pstack-orca@pstack-orca
+codex plugin list --marketplace pstack-orca --json
 ```
 
-## 使い方
+`enabled` が `true` になったら、対象リポジトリを扱える Project Bot の新しいチャットを開きます。
 
-既存の Orca Bot のホームチャットで依頼します。Skill が見つからない場合は「`~/src/pstack-orca/.agents/skills/setup-project-bot/SKILL.md` を読んで」と先頭に付けます。
+### 使い方
 
-**新規**　「~/src/shop 用に Shop という Project Bot を作って。作成後の初期設定もお願い」
+> $poteto-mode で、このリポジトリの検索結果が重複する不具合を直して。試作 Gate あり、PR Open Gate なし。ローカルで修正とテストまで。PR は作らないで。
 
-カードを確認して **Create bot** を選びます。自動で続かない場合は元のチャットで「作成したので設定を続けて」と伝えます。新しい Bot は本人が許可するまで読み取りと報告だけを行います。
+Item で対象版を試し、「試作を承認」または「差し戻す」を選びます。PR Open Gate を有効にした場合は、PR の差分と検証結果を確認し「本成果物を承認」または「差し戻す」を選びます。
 
-**既存**　「この Bot を ~/src/shop の Project Bot に設定して。SOUL.md の管理区間と専用の記録先を初期化して」
+## Claude Code
 
-設定後は対象 Bot の新しいチャットで「テストの失敗原因を調べて」のように依頼します。Worker には poteto-mode を自動で指示します。Prototype Gate は既定で有効、PR Open Gate は無効です。依頼ごとに変更できます。push や PR 作成の許可は別に指定してください。
+### インストール
+
+Orca の Project Bot と Worker に Claude Code を選びます。両方の実行先で Git、Go 1.22 以上、Orca CLI、ログイン済みの Claude Code を用意し、同じユーザー環境ごとに実行します。
+
+```sh
+claude plugin marketplace add ishii1648/pstack-orca
+claude plugin install pstack-orca@pstack-orca
+claude plugin list --json
+```
+
+`pstack-orca@pstack-orca` の `enabled` が `false` なら `claude plugin enable pstack-orca@pstack-orca` を実行します。対象リポジトリを扱える Project Bot の新しいチャットを開きます。
+
+### 使い方
+
+> /pstack-orca:poteto-mode このリポジトリの検索結果が重複する不具合を直して。試作 Gate あり、PR Open Gate なし。ローカルで修正とテストまで。PR は作らないで。
+
+Item で対象版を試し、「試作を承認」または「差し戻す」を選びます。PR Open Gate を有効にした場合は、PR の差分と検証結果を確認し「本成果物を承認」または「差し戻す」を選びます。
