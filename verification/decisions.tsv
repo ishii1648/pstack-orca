@@ -3,3 +3,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T15:58:39Z	cli	再送の応答には起動用の値を返さない	記録だけでは再送時に起動を重ねる恐れがあった	verification/e2e.py	test_concurrency と test_delivery 成功
 2026-12-13T15:58:39Z	orca	本人の回答先と版を Orca から再読する	試作の採用と限定複製を区別する	verification/owner.py	Item 81 と 82 を読取照合
 2026-12-13T16:00:33Z	review	本人操作、対象版、再検証、停止解除の判定を修正	独立検証が設定欠落、旧版の成功、再検証失敗の無視、解除記録の未照合を再現した	verification/e2e.py	回帰試験成功
+2026-12-13T16:04:41Z	verify	実機、実録の再生、模擬を区別した	PR禁止と単発待機の終了拒否を合格に含めない	verification/results.md	43条件を照合、実機の一部は未確認

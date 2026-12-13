@@ -20,3 +20,5 @@ sh verification/local-request.sh
 ```
 
 前者は非公開の一時領域で CLI を繰り返し起動する。回答試験には隔離した Orca 代役を使う。後者はローカル Git の変更依頼文と差分を作り、対象版と保存先を返す。ホスト上に PR を作らない。実機は [実施手順](verification/live.md) を使う。
+
+[条件別の結果と未確認事項](verification/results.md) を参照。追加試験には `python3 -B verification/settings.py` と `python3 -B verification/failure.py` を使う。完了した加算試験は `python3 -B verification/replay.py "$STATE"` で元の Item と成果物を照合できる。Python の assert を有効にし、試験用の新規一時領域を使う。
