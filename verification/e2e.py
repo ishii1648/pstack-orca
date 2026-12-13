@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 import subprocess
 import sys
 import tempfile
@@ -10,7 +12,7 @@ BOT = ROOT / ".agents/skills/project-bot/bot.py"
 REQUEST = dict(item=1, goal="fix addition", scope="calc.py", product="calculator",
                allow=["local edit"], forbid=["publish"], owner="owner",
                checks=["sum"], independent=True, global_defaults=dict(proto=False, pr=False),
-               jobs={"research": [], "edit": ["proto"], "deliver": ["pr", "permission"]})
+               jobs={"research": [], "edit": ["proto"], "deliver": ["pr"]})
 PROOF = dict(playbook="Bug fix", why="wrong sum", source="local SKILL.md",
              steps=["reproduce: 7-2=5", "fix: 7+2=9"], artifact="calc.py")
 
@@ -21,6 +23,22 @@ class Trial(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "task.json"
         self.seq = 0
+
+    def fake_orca(self, rows):
+        root = Path(self.tmp.name)
+        fixture = root / "orca"
+        fixture.write_text('#!/bin/sh\ncat "$(dirname "$0")/item.json"\n')
+        fixture.chmod(0o700)
+        env = patch.dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
+        env.start()
+        self.addCleanup(env.stop)
+        (root / "item.json").write_text(json.dumps(dict(result=dict(item=dict(number=1), events=rows))))
+
+    def release(self):
+        self.fake_orca([dict(id="fixture", actor=dict(kind="owner"),
+                             data=dict(text="停止解除 " + self.state["stop_id"]))])
+        self.send("resume", actor="owner", source="missing", reconciliation="none", reject=True)
+        self.send("resume", actor="owner", source="fixture", reconciliation="confirmed")
 
     def send(self, op, reject=False, key=None, **data):
         event = dict(op=op, id=key or str(self.seq + 1), at=self.seq, **data)
@@ -61,8 +79,11 @@ class Trial(unittest.TestCase):
         self.send("finish", reject=True, **result)
         check = dict(revision="b", author="worker", verifier="other", passed=True,
                      condition="sum", evidence="check.py exit 0")
-        for bad in [dict(revision="old"), dict(verifier="worker"), dict(passed=False)]:
+        for bad in [dict(revision="a"), dict(verifier="worker")]:
             self.send("check", reject=True, **(check | bad))
+        self.send("check", **check)
+        self.send("check", **(check | dict(passed=False)))
+        self.send("finish", reject=True, **result)
         self.send("check", **check)
         self.send("finish", reject=True, **(result | dict(safe=False)))
         self.send("finish", **result)
@@ -82,7 +103,7 @@ class Trial(unittest.TestCase):
                 self.assertEqual("deliver" in self.state["ready"], not pr)
                 self.assertIn("research", self.state["ready"])
                 self.send("stop")
-                self.send("resume", actor="owner", source="fixture", reconciliation="unchanged")
+                self.release()
                 self.assertEqual(self.state["gates"]["proto"]["enabled"], proto)
                 self.send("start", reject=True, **REQUEST)
                 self.assertEqual(self.state["gates"]["pr"]["enabled"], pr)
@@ -115,7 +136,7 @@ class Trial(unittest.TestCase):
         self.assertEqual(self.state["ready"], [])
         self.send("report", attempt="first", revision="a", proof=PROOF, reject=True)
         self.send("resume", actor="other", reject=True)
-        self.send("resume", actor="owner", source="fixture", reconciliation="confirmed")
+        self.release()
         self.send("retry", attempt="first", cause="bug", correction="fix", changed=True)
         self.send("claim", job="research", key="second")
         self.send("report", attempt="first", revision="a", proof=PROOF, reject=True)
@@ -141,15 +162,8 @@ class Trial(unittest.TestCase):
 
 
     def test_decisions(self):
-        import os
-        from unittest.mock import patch
         root = Path(self.tmp.name)
-        fixture = root / "orca"
-        fixture.write_text('#!/bin/sh\ncat "$(dirname "$0")/item.json"\n')
-        fixture.chmod(0o700)
-        env = patch.dict(os.environ, PATH=f"{root}:{os.environ['PATH']}")
-        env.start()
-        self.addCleanup(env.stop)
+        self.fake_orca([])
         rows = []
 
         def reply(question, source, target, revision, label, actor="owner"):
@@ -205,9 +219,14 @@ class Trial(unittest.TestCase):
         self.assertIn("research", self.state["done"])
         self.assertNotIn("deliver", self.state["ready"])
 
+    def test_missing_permission(self):
+        self.start(jobs={"edit": ["permission"], "research": []})
+        self.send("claim", job="edit", reject=True)
+        self.assertEqual(self.state["ready"], ["research"])
+
     def test_permission(self):
-        self.start(permission=dict(reason="owner", target="private", action="read", impact="local",
-                                   revision="v1", label="許可", question="q"))
+        self.start(jobs={"deliver": ["permission"], "research": []}, permission=dict(reason="owner", target="private", action="read", impact="local",
+                                   revision="v1", label="許可する", question="q"))
         self.assertIn("permission", self.state["needs"])
         self.assertNotIn("deliver", self.state["ready"])
         self.assertIn("research", self.state["ready"])

@@ -44,14 +44,15 @@ def start(e):
         require(name.strip() and isinstance(deps, list) and
                 set(deps) <= set(GATES) | set(e["jobs"]) | {"permission"}, "dependencies")
         require(name not in (*GATES, "permission") and name not in deps, "job")
-    if "final" in e:
-        require(e["final"] in e["jobs"], "final job")
+    final = e.get("final", next(reversed(e["jobs"])))
+    require(final in e["jobs"], "final job")
     if e.get("permission"):
-        fields(e["permission"], "reason target action impact")
+        fields(e["permission"], "reason target action impact revision question label")
+        require(e["permission"]["label"] in ("複製を許可", "許可する", "実施済み"), "positive option")
     for gate, alt in e.get("alternatives", {}).items():
         require(gate in GATES, "gate")
         fields(alt, "agreement target when purpose")
-    return dict(request=e, gates=gates, history=[], done={}, blocked={}, approved={},
+    return dict(request=e, final=final, gates=gates, history=[], done={}, blocked={}, approved={},
                 cards={}, attempts={}, checks={}, status="running", seq=0)
 
 
@@ -60,6 +61,8 @@ def refresh(s):
              for g, v in s["gates"].items() if v["enabled"] is not False and g not in s["approved"]}
     if s["request"].get("permission") and not s.get("receipt"):
         needs["permission"] = s["request"]["permission"]
+    elif not s["request"].get("permission") and any("permission" in deps for deps in s["request"]["jobs"].values()):
+        needs["permission"] = "operation unknown"
     pending = {j: deps for j, deps in s["request"]["jobs"].items() if j not in s["done"]}
     s["remaining"] = {j: [d for d in deps if d in needs or d in pending] for j, deps in pending.items()}
     s["needs"] = needs
@@ -110,12 +113,16 @@ def present(s, e):
     s["cards"][g] = e
 
 
-def owner_reply(s, e, question, label, target, revision):
+def item_events(s):
     item = s["request"]["item"]
     raw = subprocess.check_output(["orca", "bot", "item", "show", str(item), "--json"], timeout=15)
     result = json.loads(raw)["result"]
     require(result["item"]["number"] == item, "item mismatch")
-    events = {row["id"]: row for row in result["events"]}
+    return {row["id"]: row for row in result["events"]}
+
+
+def owner_reply(s, e, question, label, target, revision):
+    events = item_events(s)
     prompt = events[question]
     answer = events[e["source"]]
     context = prompt["data"]["ask"]["context"]
@@ -129,11 +136,15 @@ def apply(s, e):
     op = e["op"]
     require(s["status"] not in TERMINAL, "closed")
     if op == "stop":
+        s["stop_id"] = e["id"]
         s["status"] = "stopped"
         return
     if op == "resume":
         require(s["status"] == "stopped" and e["actor"] == s["request"]["owner"], "release")
         fields(e, "source reconciliation")
+        release = item_events(s)[e["source"]]
+        require(release["actor"]["kind"] == "owner" and
+                release["data"]["text"] == "停止解除 " + s["stop_id"], "owner release")
         s["status"] = "unknown" if s.get("active") else "running"
         return
     require(s["status"] != "stopped", "stopped")
@@ -223,15 +234,14 @@ def apply(s, e):
     elif op == "check":
         require(s["status"] == "verify" and e["condition"] in s["request"]["checks"], "not verifiable")
         fields(e, "revision evidence author verifier")
-        final = s["request"].get("final")
-        versions = {v["revision"] for j, v in s["done"].items() if not final or j == final}
-        require(e["passed"] is True and e["revision"] in versions, "not proven")
-        require(not s["request"]["independent"] or e["author"] != e["verifier"], "self review")
+        require(type(e["passed"]) is bool and e["revision"] == s["done"][s["final"]]["revision"], "wrong version")
+        require(not e["passed"] or not s["request"]["independent"] or e["author"] != e["verifier"], "self review")
         s["checks"][e["condition"]] = e
     elif op == "finish":
         fields(e, "revision result unperformed safety")
-        require(s["status"] == "verify" and all(s["checks"].get(c, {}).get("revision") == e["revision"]
-                for c in s["request"]["checks"]), "incomplete")
+        require(s["status"] == "verify" and all(
+            s["checks"].get(c, {}).get("passed") is True and s["checks"][c]["revision"] == e["revision"]
+            for c in s["request"]["checks"]), "incomplete")
         require(e["authorized"] is True and e["safe"] is True, "authority")
         if "proto" in s["cards"] and s["request"].get("prototype_only"):
             require(s["cards"]["proto"]["revision"] == e["revision"], "prototype changed")
