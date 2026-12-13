@@ -55,8 +55,8 @@ func shortRequest(args []string) (request, error) {
 		}
 		q.Repo = strings.TrimSuffix(string(out), "\n")
 	}
-	repo, e := filepath.EvalSymlinks(q.Repo)
-	if e != nil || !filepath.IsAbs(repo) || inBotHome(repo) || !gitRoot(repo) {
+	repo, e := TargetRoot(q.Repo)
+	if e != nil {
 		return q, needRepo
 	}
 	q.Repo = repo
@@ -98,4 +98,16 @@ func inBotHome(dir string) bool {
 		root = actual
 	}
 	return dir == root || strings.HasPrefix(dir, root+string(filepath.Separator))
+}
+
+// TargetRoot verifies an explicit target without falling back to Bot Home.
+func TargetRoot(path string) (string, error) {
+	if !filepath.IsAbs(path) || os.Getenv("GIT_DIR") != "" || os.Getenv("GIT_WORK_TREE") != "" {
+		return "", needRepo
+	}
+	repo, err := filepath.EvalSymlinks(path)
+	if err != nil || inBotHome(repo) || !gitRoot(repo) {
+		return "", needRepo
+	}
+	return repo, nil
 }

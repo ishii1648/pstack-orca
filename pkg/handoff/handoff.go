@@ -14,8 +14,6 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
-
-	"github.com/ishii1648/pstack-orca/pkg/bridge"
 )
 
 type bot struct {
@@ -241,8 +239,7 @@ func Run(args []string) error {
 	if (!create && self.ID != target.ID) || (d.Target != "" && d.Target != target.ID) || !gitRoot(d.Request.Repo) {
 		return conflict
 	}
-	raw, _ := json.Marshal(map[string]any{"ok": true, "result": roster})
-	soul, e := bridge.BotSoul(filepath.Join(home, ".orca", "bots"), raw, target.ID)
+	soul, e := botSoul(filepath.Join(home, ".orca", "bots"), target)
 	if e != nil || !strings.Contains(soul, d.purpose()) {
 		return conflict
 	}

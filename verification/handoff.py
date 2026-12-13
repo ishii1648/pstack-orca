@@ -224,12 +224,20 @@ def verify(h, binary, plugin):
             and got["target"] == owner
         )
         assert run(*args)["item"] == index
+        repo = Path(got["repo"])
+        other = h / ("shop" if mode == "project" else "second")
+        start = ["bridge", str(index), "1", "start", "--repo"]
+        run(*start, str(other), current=owner, fail=True)
+        (repo / ".pstack-orca.toml").write_text("[human_gate]\npr_open=false\n")
+        record = run(*start, str(repo), current=owner)
+        assert record["Proto"] is True and record["PR"] is False
     assert len(read(h / "offers")) == 4 and len(read(h / "items")) == 3
     run(
         "bridge",
         "1",
         "1",
         "start",
+        "--repo", str(h / "shop"),
         "on",
         "on",
         "inspect demo",
@@ -245,7 +253,7 @@ def verify(h, binary, plugin):
     assert len(read(h / "items")) == 4
     got = run("receive", "--request", "Lost", current=owner)
     assert got["item"] == 4 and got["task"] == task and len(read(h / "items")) == 4
-    run("bridge", "4", "1", "start", "off", "off", "read only", "no PR", current=owner)
+    run("bridge", "4", "1", "start", "--repo", got["repo"], "off", "off", "read only", "no PR", current=owner)
     assert (
         run("receive", "--request", "Lost", current=owner)["status"]
         == "already_received"

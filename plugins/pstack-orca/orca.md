@@ -28,12 +28,12 @@ Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:
 
 ## Human Gate の選択
 
-新規タスクの開始時、Orca Bot の Agent が依頼の目的、成果物、制約を読んで、試作完了時（prototype）と PR 作成時（pr-open）を独立に評価する。ユーザーに設定の指定を求めない。
+Project・Standalone とも、新規 Item の開始前に対象の Git ルートの絶対パスを TARGET とする。初回受領は receive の repo（復帰時は Item の repo）、直接依頼は依頼とプロジェクトの文脈で確認した対象を使う。Bot Home やカレントディレクトリで代用せず、不明・競合時は保留する。poteto-mode の Agent が依頼の目的、成果物、制約を読んで、試作完了時（prototype）と PR 作成時（pr-open）を独立に評価する。ユーザーに設定の指定を求めない。
 
 1. 権限・禁止事項・必須の承認を維持する。依頼の明示指定（off を含む）を最優先する。必須承認と矛盾する指定や曖昧な明示指定は保留し、推測で通さない。Gate の選択や無効化で PR 作成などの操作を許可したり、自動承認したりしない。
 2. 指定がない項目は、成果物の体験確認が必要か、PR を作成する作業かをそれぞれ判断する。根拠があれば既定にかかわらず on / off を選ぶ。例は、読取調査だけなら off off、PR なしで試す試作なら on off、試作不要の PR 変更なら off on、体験確認と PR の両方が必要なら on on。単語の有無だけで決めない。
-3. 判断の根拠がない項目は auto とする。CLI が現在の Bot の SOUL.md を読み取り専用で参照し、pstack-orca.proto と pstack-orca.pr を個別に適用する。未指定なら各 on。旧設定、重複、不正な値や読取エラーがあれば保留する。Bot を作成しない。
-4. `pstack-orca bridge N V start PROTO PR '試作の理由' 'PR の理由'` を一度だけ実行する。PROTO と PR は各 on / off / auto。理由は明示指定、成果物に基づく判断、または既定を維持する理由を各1行で具体的に書き、安全に別引数として渡す。Item に記録された Proto、PR、ProtoReason、PRReason を確認する。理由や選択は承認の証拠にならない。
+3. 判断の根拠がない項目だけ auto とする。Go CLI が対象直下の .pstack-orca.toml を検証し、[human_gate] の prototype と pr_open（真偽値）を auto にのみ適用する。ファイル・表・キーの欠落は項目ごとに on。SOUL.md は Gate 設定に使わない。読取・検証エラーは保留し、設定を変更したり別の対象で再試行したりしない。確定値が必須承認と矛盾すれば依存作業を止める。
+4. `pstack-orca bridge N V start --repo "$TARGET" PROTO PR '試作の理由' 'PR の理由'` を一度だけ実行する。PROTO と PR は各 on / off / auto。理由は明示指定、成果物に基づく判断、または既定を維持する理由を各1行で具体的に書き、安全に別引数として渡す。Item に記録された Proto、PR、ProtoReason、PRReason を確認する。理由や選択は承認の証拠にならない。
 
 ## 作業場所の確認
 

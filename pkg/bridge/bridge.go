@@ -238,7 +238,7 @@ func Run(args []string) error {
 	}
 	ops := args[2:]
 	if ops[0] == "start" && !strings.Contains(view.Result.Item.Description, marker) {
-		ops, err = startArgs(ctx, ops)
+		ops, err = startArgs(view.Result.Item.Description, ops)
 		if err != nil {
 			return err
 		}
