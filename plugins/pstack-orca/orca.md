@@ -11,8 +11,10 @@
 
 ## Item と操作の照合
 
+Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.2.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
+
 1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
-2. 毎回 `orca bot item show N --json` で本人指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `GOWORK=off go -C "$ROOT" run ./cmd/bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。開始時のみ `start on off` の順に試作と PR を固定する。各値は個別指定、プロジェクト設定、未指定なら試作 on、PR off の順。初回以外は保存値に従う。
+2. 毎回 `orca bot item show N --json` で本人指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。開始時のみ `start on off` の順に試作と PR を固定する。各値は個別指定、プロジェクト設定、未指定なら試作 on、PR off の順。初回以外は保存値に従う。
 3. 委譲するときは予約前に [作業場所の確認](#作業場所の確認) で LOCATION を確定する。外部操作や担当起動の直前に `claim KEY [proto] [pr]` を実行する。KEY は同じ作業と対象版に対して固定し、通知 ID や試行時刻で変えない。試作に依存する実装には proto、PR 承認後の操作には pr、両方に依存すれば両方を渡す。終了値 0 を今回受け取った場合だけ一度実行する。既存の予約、競合、応答喪失なら再送せず Item、実出力、提供元、Worker の状況を照合する。成否不明の間は起動しない。未実行または失敗を確認し上流が修正を選んだ場合だけ、理由と変更点を記録し別の操作として予約する。
 4. 委譲は `orca orchestration worker-start --item N --agent PRODUCT --worktree "$LOCATION" --keep-open --spec-file FILE --json`。PRODUCT は自分と同じ codex または claude。許可された作業場所と導入版の絶対パスを確認し、ROOT/dispatch.md を展開する。別ホストには同じ版の導入先を確認して渡す。Item に担当、dispatch、操作、対象版、成果、残件を記録する。稼働中の続報は `orca orchestration send --to dispatch:ID --delivery immediate --type handoff --subject TITLE --body TEXT`。終了後の修正は immediate を外し --item N を付ける。新旧 dispatch を対応づける。
 5. worker_done は対応する試行ごとに一度だけ処理する。遅着と重複は実行済みの証拠に突合する。差分、再現手順、実行ログ、対象版を自分で検証し、失敗なら上流の該当手順で原因、修正、同じ条件での再検証を記録する。担当に完了判断を委ねない。

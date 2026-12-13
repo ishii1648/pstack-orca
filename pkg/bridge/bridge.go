@@ -204,7 +204,7 @@ func (s *record) apply(events []event, op string, a []string) error {
 
 func Run(args []string) error {
 	if len(args) < 3 {
-		return errors.New("usage: bridge NUMBER VERSION OP ARGS...")
+		return errors.New("usage: pstack-orca bridge NUMBER VERSION OP ARGS...")
 	}
 	n, err := strconv.Atoi(args[0])
 	if err != nil || n <= 0 {

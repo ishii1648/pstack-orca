@@ -18,7 +18,7 @@ root=$(python3 - <<'PY'
 import json
 from pathlib import Path
 plugin, = [p for p in json.load(open("list.json")) if p["id"]=="pstack-orca@pstack-orca"]
-assert plugin["enabled"] and plugin["version"]=="0.1.2"
+assert plugin["enabled"] and plugin["version"]=="0.2.0"
 root = Path(plugin["installPath"]).resolve()
 assert Path.cwd() in root.parents
 print(root)
@@ -28,9 +28,14 @@ repo="$CLAUDE_CONFIG_DIR/plugins/marketplaces/pstack-orca"
 test "$(git -C "$repo" remote get-url origin)" = https://github.com/ishii1648/pstack-orca.git
 git -C "$repo" rev-parse HEAD
 diff -qr -x .in_use "$repo/plugins/pstack-orca" "$root"
-go -C "$root" test -count=1 ./...
-go -C "$root" build -o "$HOME/bin/bridge" ./cmd/bridge
-if bridge 2>usage; then exit 1; fi
-grep -q 'usage: bridge NUMBER VERSION' usage
+src="$(mktemp -d)"
+git clone --depth 1 https://github.com/ishii1648/pstack-orca.git "$src"
+test "$(git -C "$src" rev-parse HEAD)" = "$(git -C "$repo" rev-parse HEAD)"
+GOBIN="$HOME/.local/bin" go -C "$src" install ./cmd/pstack-orca
+bin="$HOME/.local/bin/pstack-orca"
+test "$("$bin" version)" = 0.2.0
+PSTACK_ORCA_TEST_ROOT="$root" PSTACK_ORCA_TEST_BIN="$bin" go -C "$src" test -count=1 ./...
+"$src/verification/bridge-cli.sh" "$bin"
+for skill in setup-project-bot poteto-mode; do test -s "$root/skills/$skill/SKILL.md"; done
 printf '%s\n' "$root"
 CHECK

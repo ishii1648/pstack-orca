@@ -35,9 +35,13 @@ func TestSetup(t *testing.T) {
 		must(os.Unsetenv(key))
 	}
 	command(home, "git", "init", "-q")
-	skill, err := filepath.Abs("../.agents/skills/project-bot/SKILL.md")
+	root := os.Getenv("PSTACK_ORCA_TEST_ROOT")
+	if root == "" {
+		root = "../plugins/pstack-orca"
+	}
+	skill, err := filepath.Abs(filepath.Join(root, "skills/poteto-mode/SKILL.md"))
 	must(err)
-	must(os.Symlink("/usr/bin/true", home+"/codex"))
+	must(os.Symlink("/usr/bin/true", home+"/claude"))
 	must(os.WriteFile(home+"/orca", []byte(`#!/bin/sh
 set -eu
 case "$*" in
@@ -49,11 +53,11 @@ case "$*" in
 esac
 `), 0700))
 	owner := object{"id": "base", "name": "Home", "self": true}
-	target := object{"id": "added", "name": "My Bot"}
+	target := object{"id": "added", "name": "My Bot", "agent": "claude"}
 	list := func(rows ...object) { write(home+"/list", encode(object{"ok": true, "result": object{"bots": rows}})) }
 	run := func(status string, flags ...string) object {
 		t.Helper()
-		args := append([]string{flags[0], "--repo", home, "--skill", skill, "--name", "My Bot"}, flags[1:]...)
+		args := append([]string{flags[0], "--agent", "claude", "--repo", home, "--skill", skill, "--name", "My Bot"}, flags[1:]...)
 		c := exec.Command("pstack-orca", args...)
 		out, err := c.CombinedOutput()
 		if status == "reject" {
@@ -77,7 +81,7 @@ esac
 	run("awaiting_create", "init", "--new")
 	run("reject", "init", "--new", "--pr")
 	card := string(read(home + "/offers"))
-	if strings.Count(card, "--offer\n") != 1 || strings.Contains(card, "--worktree") || !strings.Contains(card, "poteto-mode") || !strings.Contains(card, home) {
+	if strings.Count(card, "--offer\n") != 1 || strings.Contains(card, "--worktree") || !strings.Contains(card, "--agent\nclaude\n") || !strings.Contains(card, "poteto-mode") || !strings.Contains(card, home) {
 		t.Fatal(card)
 	}
 	dir := home + "/.orca/bots/different-slug"
@@ -125,7 +129,7 @@ esac
 		t.Fatal("unexpected rewrite or reoffer")
 	}
 	run("reject", "doctor", "--id", "added", "--pr")
-	run("reject", "doctor", "--id", "added", "--skill", filepath.Dir(filepath.Dir(skill))+"/missing/../project-bot/SKILL.md")
+	run("reject", "doctor", "--id", "added", "--skill", filepath.Dir(filepath.Dir(skill))+"/missing/../poteto-mode/SKILL.md")
 	state := conf.str("state")
 	must(os.Rename(state, state+".lost"))
 	run("reject", "doctor", "--id", "added")
@@ -157,8 +161,8 @@ esac
 	run("configured", "init", "--id", "added", "--apply", plan.str("apply"))
 	run("configured", "doctor", "--id", "added")
 	run("reject", "doctor", "--id", "added", "--agent", "unknown")
-	must(os.Symlink("/usr/bin/true", home+"/claude"))
-	plan = run("review", "init", "--id", "added", "--agent", "claude")
-	run("configured", "init", "--id", "added", "--agent", "claude", "--apply", plan.str("apply"))
-	run("configured", "doctor", "--id", "added", "--agent", "claude")
+	list(owner, object{"id": "added", "name": "My Bot", "agent": "codex"})
+	run("reject", "init", "--id", "added")
+	list(owner, target)
+	run("reject", "init", "--id", "added", "--skill", home+"/project-bot/SKILL.md")
 }

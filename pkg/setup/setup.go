@@ -124,8 +124,14 @@ func (p project) dependencies() error {
 	data, err := regular(p.Skill)
 	if err != nil {
 		issues = append(issues, err)
-	} else if !strings.Contains(data, "name: project-bot\n") || !strings.Contains(data, "pstack-orca@pstack-orca") {
-		issues = append(issues, errors.New("invalid Project Bot adapter"))
+	} else if !strings.Contains(data, "\nname: poteto-mode\n") {
+		issues = append(issues, errors.New("invalid poteto-mode entry"))
+	}
+	root := filepath.Dir(filepath.Dir(filepath.Dir(p.Skill)))
+	for _, file := range []string{"skills/setup-project-bot/SKILL.md", "orca.md", "dispatch.md", "pstack/skills/poteto-mode/SKILL.md", "pstack/skills/poteto-mode/worker.md"} {
+		if _, err := regular(filepath.Join(root, file)); err != nil {
+			issues = append(issues, err)
+		}
 	}
 	return errors.Join(issues...)
 }
@@ -144,6 +150,7 @@ var validID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 type rosterBot struct {
 	botIdentity
+	Agent  string
 	Server json.RawMessage
 	Paused bool
 	Self   bool
@@ -223,7 +230,7 @@ func Run(args []string) error {
 	f.StringVar(&id, "id", "", "existing Bot ID")
 	fresh := f.Bool("new", false, "offer once from Bot chat or reconcile creation")
 	f.StringVar(&p.Repo, "repo", "", "absolute Git root")
-	f.StringVar(&p.Skill, "skill", "", "absolute project-bot/SKILL.md")
+	f.StringVar(&p.Skill, "skill", "", "absolute poteto-mode/SKILL.md")
 	f.BoolVar(&p.Gates.Proto, "proto", true, "Prototype Gate")
 	f.BoolVar(&p.Gates.PR, "pr", false, "PR Open Gate")
 	f.StringVar(&apply, "apply", "", "reviewed SOUL.md plan digest")
@@ -241,11 +248,11 @@ func Run(args []string) error {
 	if p.Bot.Name == "" || strings.HasPrefix(p.Bot.Name, "-") || strings.TrimSpace(p.Bot.Name) != p.Bot.Name {
 		return errors.New("expected exact Bot --name")
 	}
-	if !filepath.IsAbs(home) || !filepath.IsAbs(p.Repo) || !filepath.IsAbs(p.Skill) || filepath.Clean(p.Skill) != p.Skill || !strings.HasSuffix(p.Skill, "/project-bot/SKILL.md") {
-		return errors.New("expected absolute HOME, --repo and --skill ending in /project-bot/SKILL.md")
+	if !filepath.IsAbs(home) || !filepath.IsAbs(p.Repo) || !filepath.IsAbs(p.Skill) || filepath.Clean(p.Skill) != p.Skill || !strings.HasSuffix(p.Skill, "/skills/poteto-mode/SKILL.md") {
+		return errors.New("expected absolute HOME, --repo and --skill ending in /skills/poteto-mode/SKILL.md")
 	}
 	if f.NArg() != 0 || doctor && (*fresh || apply != "") || *fresh != (id == "") || id != "" && !validID.MatchString(id) {
-		return errors.New("require --name NAME (--id ID | init only: --new) --repo ABS --skill ABS/project-bot/SKILL.md")
+		return errors.New("require --name NAME (--id ID | init only: --new) --repo ABS --skill ABS/skills/poteto-mode/SKILL.md")
 	}
 	for _, v := range []string{home, p.Repo, p.Skill, p.Bot.Name} {
 		if strings.IndexFunc(v, unicode.IsControl) >= 0 || strings.Contains(v, "pstack-orca:") {
@@ -261,8 +268,8 @@ func Run(args []string) error {
 		if !strings.EqualFold(b.Name, p.Bot.Name) {
 			continue
 		}
-		if match.ID != "" || b.Name != p.Bot.Name || b.Server != nil || b.Paused {
-			return errors.New("ambiguous, remote or paused Bot")
+		if match.ID != "" || b.Name != p.Bot.Name || b.Server != nil || b.Paused || b.Agent != p.Agent {
+			return errors.New("ambiguous, remote, paused or different-agent Bot")
 		}
 		match = b
 	}
