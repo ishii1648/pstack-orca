@@ -31,11 +31,11 @@ func tryCreate(t *testing.T, interrupted bool, agent string) {
 	t.Setenv("PLUGIN_ROOT", root)
 	must(os.WriteFile(home+"/claude", []byte(`#!/bin/sh
 test "$*" = "plugin list --json" || exit 2
-printf '[{"id":"pstack-orca@pstack-orca","version":"0.3.0","enabled":true,"installPath":"%s"}]' "$PLUGIN_ROOT"
+printf '[{"id":"pstack-orca@pstack-orca","version":"0.3.1","enabled":true,"installPath":"%s"}]' "$PLUGIN_ROOT"
 `), 0700))
 	must(os.WriteFile(home+"/codex", []byte(`#!/bin/sh
 test "$*" = "plugin list --json --marketplace pstack-orca" || exit 2
-printf '{"installed":[{"pluginId":"pstack-orca@pstack-orca","version":"0.3.0","enabled":true,"source":{"path":"%s"}}]}' "$PLUGIN_ROOT"
+printf '{"installed":[{"pluginId":"pstack-orca@pstack-orca","version":"0.3.1","enabled":true,"source":{"path":"%s"}}]}' "$PLUGIN_ROOT"
 `), 0700))
 	must(os.WriteFile(home+"/orca", []byte(`#!/bin/sh
 set -eu
@@ -122,6 +122,7 @@ esac
 		t.Fatal(first)
 	}
 	run(true, args...)
+	run(false, "--name", "Another", "--repo", "~/shop", "--agent", agent)
 	run(false, "--name", "Shop", "--repo", home, "--agent", agent)
 	run(false, "--name", "Shop", "--repo", "~/shop", "--repo", "~/shop")
 	if string(read(path)) != first || strings.Count(string(read(home+"/offers")), "--offer\n") != 1 {

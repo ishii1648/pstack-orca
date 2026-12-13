@@ -1,6 +1,6 @@
 {
   "name": "pstack-orca",
-  "metadata": {"description": "Orca Project Bot workflows"},
+  "metadata": {"description": "Orca Task Bot workflows"},
   "owner": {"name": "ishii1648"},
   "plugins": [{"name": "pstack-orca", "source": "./plugins/pstack-orca"}]
 }

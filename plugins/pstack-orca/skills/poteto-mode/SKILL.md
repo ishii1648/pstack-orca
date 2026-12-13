@@ -1,6 +1,6 @@
 ---
 name: poteto-mode
-description: Run poteto-mode in Orca Project Bot Home when the owner requests poteto-mode. Never invoke this coordinator skill in a Worker.
+description: Run poteto-mode in Orca Task Bot Home when the owner requests poteto-mode. Never invoke this coordinator skill in a Worker.
 ---
 
 # poteto-mode for Orca

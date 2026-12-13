@@ -34,16 +34,19 @@ type project struct {
 	} `json:"project"`
 }
 
-func (p project) block() string {
+func (p project) block() string { return p.namedBlock("Task Bot") }
+
+// Only use the previous label to recognize an existing, unmodified block.
+func (p project) namedBlock(label string) string {
 	data, _ := json.Marshal(p)
 	if p.Agent != "" {
 		return begin + "\n" + string(data) + `
-既存の方針と権限を優先する。対象は repo に限定する。poteto-mode の依頼とその続報では、指定製品の有効な pstack-orca プラグインの poteto-mode を Project Bot 自身が実行する。Gate の初期値は project を使い、個別指定を優先する。進行は Orca Item に記録する。旧記録は変更しない。
+既存の方針と権限を優先する。対象は repo に限定する。poteto-mode の依頼とその続報では、指定製品の有効な pstack-orca プラグインの poteto-mode を ` + label + ` 自身が実行する。Gate の初期値は project を使い、個別指定を優先する。進行は Orca Item に記録する。旧記録は変更しない。
 ` + end + "\n"
 	}
 	return begin + "\n" + string(data) + `
 既存方針と読み取り専用の制約を常に優先する。この設定は権限を追加しない。競合・対象不明なら停止する。
-許可範囲内で Project Bot として依頼・続報・担当報告・本人回答・再開のたびに skill の絶対パスを読み適用する。
+許可範囲内で ` + label + ` として依頼・続報・担当報告・本人回答・再開のたびに skill の絶対パスを読み適用する。
 repo だけを対象とし state/item-番号.json に記録する。start に project を転記し、依頼指定優先、未設定 Gate は保留する。
 本人の指定がなくても Codex Worker に worker.md で poteto-mode を適用する。変更・push・PR・公開・マージの権限を推定しない。
 ` + end + "\n"
@@ -52,7 +55,7 @@ repo だけを対象とし state/item-番号.json に記録する。start に pr
 const begin = "<!-- pstack-orca:begin -->"
 const end = "<!-- pstack-orca:end -->"
 
-var outsidePolicy = regexp.MustCompile(`(?i)project-bot/SKILL\.md|"(proto|pr)"\s*:|\b(proto|pr)\s*=\s*(true|false)|pstack-orca:`)
+var outsidePolicy = regexp.MustCompile(`(?i)(project|task)-bot/SKILL\.md|"(proto|pr)"\s*:|\b(proto|pr)\s*=\s*(true|false)|pstack-orca:`)
 
 func (p project) render(old string) (string, error) {
 	prefix, rest, managed := strings.Cut(old, begin+"\n")
@@ -66,10 +69,16 @@ func (p project) render(old string) (string, error) {
 		var valid bool
 		suffix, valid = strings.CutPrefix(old, prefix+prev.block())
 		if !valid {
+			suffix, valid = strings.CutPrefix(old, prefix+prev.namedBlock("Project Bot"))
+		}
+		if !valid {
 			return "", errors.New("conflicting SOUL.md managed content")
 		}
+		if prev == p && !outsidePolicy.MatchString(prefix) && !outsidePolicy.MatchString(suffix) {
+			return old, nil
+		}
 		if prev.Bot != p.Bot || prev.Repo != p.Repo || prev.State != p.State {
-			return "", errors.New("existing Project Bot identity, repo or state mismatch")
+			return "", errors.New("existing Task Bot identity, repo or state mismatch")
 		}
 	} else {
 		prefix += "\n\n"
@@ -112,7 +121,7 @@ func directory(path string, private, create bool) error {
 	return nil
 }
 
-func (p project) dependencies() error {
+func (p project) dependencies(doctor bool) error {
 	var issues []error
 	if _, err := exec.LookPath(p.Agent); err != nil {
 		issues = append(issues, err)
@@ -128,7 +137,13 @@ func (p project) dependencies() error {
 		issues = append(issues, errors.New("invalid poteto-mode entry"))
 	}
 	root := filepath.Dir(filepath.Dir(filepath.Dir(p.Skill)))
-	for _, file := range []string{"skills/setup-project-bot/SKILL.md", "orca.md", "dispatch.md", "pstack/skills/poteto-mode/SKILL.md", "pstack/skills/poteto-mode/worker.md"} {
+	setupFile := "skills/setup-task-bot/SKILL.md"
+	if doctor {
+		if _, err := os.Lstat(filepath.Join(root, setupFile)); os.IsNotExist(err) {
+			setupFile = "skills/setup-project-bot/SKILL.md"
+		}
+	}
+	for _, file := range []string{setupFile, "orca.md", "dispatch.md", "pstack/skills/poteto-mode/SKILL.md", "pstack/skills/poteto-mode/worker.md"} {
 		if _, err := regular(filepath.Join(root, file)); err != nil {
 			issues = append(issues, err)
 		}
@@ -260,7 +275,7 @@ func Run(args []string) error {
 		}
 	}
 	bots, err := inventory()
-	if issues := errors.Join(err, p.dependencies()); issues != nil {
+	if issues := errors.Join(err, p.dependencies(doctor)); issues != nil {
 		return issues
 	}
 	match, err := p.match(bots)

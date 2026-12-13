@@ -128,6 +128,17 @@ esac
 	if !os.SameFile(info, after) || string(read(path)) != saved || string(read(home+"/offers")) != card {
 		t.Fatal("unexpected rewrite or reoffer")
 	}
+	legacy := strings.ReplaceAll(saved, "Task Bot", "Project Bot")
+	if legacy == saved {
+		t.Fatal("new label missing")
+	}
+	write(path, []byte(legacy))
+	run("configured", "doctor", "--id", "added")
+	run("configured", "init", "--new")
+	if string(read(path)) != legacy || string(read(home+"/offers")) != card {
+		t.Fatal("legacy configuration rewritten or duplicate proposal")
+	}
+	write(path, []byte(saved))
 	run("reject", "doctor", "--id", "added", "--pr")
 	run("reject", "doctor", "--id", "added", "--skill", filepath.Dir(filepath.Dir(skill))+"/missing/../poteto-mode/SKILL.md")
 	state := conf.str("state")

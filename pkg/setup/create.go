@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 var createUsage = errors.New("usage: pstack-orca create --name NAME --repo ABSOLUTE_PATH --agent claude|codex")
 var namePattern = regexp.MustCompile(`^[\pL\pN][\pL\pN._-]*$`)
@@ -148,7 +148,7 @@ func Create(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err = p.dependencies(); err != nil {
+	if err = p.dependencies(false); err != nil {
 		return err
 	}
 	root := filepath.Join(home, ".pstack-orca")

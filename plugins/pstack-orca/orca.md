@@ -4,14 +4,14 @@
 
 ## 役割と互換性
 
-- Project Bot 自身が ROOT/pstack/skills/poteto-mode/SKILL.md を読み、依頼に合う playbooks の本文、原則、専門 Skill を読む。該当しない場合は figure-it-out。手順、選択理由、判断を変えた原則、設計、分解、検証と失敗対応を担当する。進捗は Item のみ。続報では同じ計画の未完了部分に戻る。
+- Task Bot 自身が ROOT/pstack/skills/poteto-mode/SKILL.md を読み、依頼に合う playbooks の本文、原則、専門 Skill を読む。該当しない場合は figure-it-out。手順、選択理由、判断を変えた原則、設計、分解、検証と失敗対応を担当する。進捗は Item のみ。続報では同じ計画の未完了部分に戻る。
 - 全製品で専門 Skill は ROOT/pstack/skills/名前/SKILL.md の原文を読む。Claude Code は最初に ROOT/pstack/docs/harness/claude-code.md を全文読み、Worker にも渡す。Codex は利用可能なシェル、検索、計画ツールを使い、モデルを強制しない。Todo がなければ Item に手順を記す。Cursor の専用機能や異なるベンダーがなければ不足、影響、代替、未実施を記す。同じ対象を実際に検証できる同等操作だけを代替とする。必須工程が未検証なら成功にしない。
 - Task、Agent、poteto-agent、別の専門担当の起動はすべて同じ製品の Orca Worker に一元化する。Claude Code の Agent 用引数を Orca に渡さない。並行担当は互いの書込みを分離する。上流が委譲を選ばない調査は自分で行う。Worker の場合は本体を実行せず、先頭で指示された worker.md と担当指示だけに従う。
 - Home の権限で Item を扱えなければ、外部への操作を行わず、利用できない連携と影響を明示する。単独 CLI での読取検証を Home の完了としない。
 
 ## Item と操作の照合
 
-Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.3.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
+Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.3.1 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
 
 1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
 2. 毎回 `orca bot item show N --json` で本人指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。開始時のみ `start on off` の順に試作と PR を固定する。各値は個別指定、プロジェクト設定、未指定なら試作 on、PR off の順。初回以外は保存値に従う。

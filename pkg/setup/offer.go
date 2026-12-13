@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode/utf16"
 )
 
@@ -24,6 +25,15 @@ type proposal struct {
 func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, apply string, origin botID) (string, error) {
 	if err := directory(root, true, true); err != nil {
 		return "", err
+	}
+	// Serialize proposal checks across Bot names, including legacy offers.
+	dir, err := os.Open(root)
+	if err != nil {
+		return "", err
+	}
+	defer dir.Close()
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return "", fmt.Errorf("cannot lock proposals: %w", err)
 	}
 	file := filepath.Join(root, fmt.Sprintf("offer-%x.json", sha256.Sum256([]byte(strings.ToLower(p.Bot.Name)))))
 	data, err := regular(file)
@@ -52,6 +62,25 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	if match.ID != "" || apply != "" {
 		return "", errors.New("existing Bot or missing proposal")
 	}
+	if origin != "" {
+		entries, err := dir.ReadDir(-1)
+		if err != nil {
+			return "", err
+		}
+		for _, entry := range entries {
+			if !strings.HasPrefix(entry.Name(), "offer-") || !strings.HasSuffix(entry.Name(), ".json") {
+				continue
+			}
+			raw, err := regular(filepath.Join(root, entry.Name()))
+			var prior proposal
+			if err != nil || json.Unmarshal([]byte(raw), &prior) != nil {
+				return "", errors.New("cannot verify prior proposal")
+			}
+			if prior.Project.Repo == p.Repo && prior.Project.Agent == p.Agent {
+				return "", errors.New("reuse the existing Task Bot or card for this repository and agent")
+			}
+		}
+	}
 	var caller bool
 	for id, b := range bots {
 		r.Before = append(r.Before, id)
@@ -67,8 +96,8 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	r.Token = fmt.Sprintf("%x", nonce)
 	r.Project = p
 	r.Caller = origin
-	purpose := fmt.Sprintf("Project Bot として %s の依頼を扱う。本人が許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
-	does := "初期設定後は既存制約と許可の範囲で Project Bot 自身が poteto-mode を実行する。Gate は管理区間の設定に従う。"
+	purpose := fmt.Sprintf("Task Bot として %s の依頼を扱う。本人が許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
+	does := "初期設定後は既存制約と許可の範囲で Task Bot 自身が poteto-mode を実行する。Gate は管理区間の設定に従う。"
 	if len(utf16.Encode([]rune(purpose))) > 1000 || len(utf16.Encode([]rune(does))) > 500 {
 		return "", errors.New("proposal exceeds Orca field limit")
 	}
