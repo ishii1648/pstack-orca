@@ -14,3 +14,43 @@
 - `skills/poteto-mode/SKILL.md` は一つだけ公開する入口。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用に本人回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
+
+## 配布と実行の記録
+
+2026-12-14 JST。対象は db78e0f の要件。途中の依頼変更で今回の実機 E2E は Claude Code のみ。両製品の受入完了とは判定しない。Orca 1.4.309、Claude Code 2.1.346、Go 1.22.2 を使用した。
+
+|範囲|確認結果|
+|---|---|
+|公式導入|0.1.1 は 66bb52f、0.1.2 は e57bd8a。別々の一時 HOME と CLAUDE_CONFIG_DIR、Codex が PATH にない状態で README の marketplace add、install、list を実行。Git の origin、HEAD、enabled=true、導入先の全ファイルを照合した。Claude が置く .in_use を比較から除外した。|
+|単独 CLI|隔離先では認証なし。既存の認証で、ユーザー設定を読み込む対象から外し、隔離導入先を明示して実行した。両版の /pstack-orca:poteto-mode が完了。0.1.2 の Read は orca.md、上流本体、Claude Code 互換指針、Investigation、プラグイン定義、unslop のみ。未登録時の条件を回答した。|
+|Orca 実機|専用 Home は claude。worker-show の provider と startOptions.agent も claude。個別の plugin-dir を指定できないため、Home では同じキャッシュの入口を絶対パスで読み、Worker の先頭指示も同じ版の worker.md を参照した。共有設定を変えていない。Home でのスラッシュ起動、マシン全体からの他製品排除、すべての既存 Skill の不可視性は未確認。|
+|Codex 回帰|範囲変更前の 0.1.0、5c38dac、CLI 0.177.3 で隔離した marketplace add、plugin add、enabled=true、読取専用の $poteto-mode 呼出を確認。0.1.2 は両マニフェストの版、配布先、共通コードを照合した。Codex の実機 E2E は未実施。|
+
+再現する場合は `verification/claude-install.sh 新しい絶対パス` で隔離導入する。出力末尾が ROOT。テスト用の認証済み CLI では次を使う。認証情報をコピーしない。
+
+```sh
+claude -p --no-session-persistence --setting-sources project,local --strict-mcp-config \
+  --tools Read --allowedTools Read --plugin-dir "$ROOT" --output-format stream-json --verbose -- \
+  '/pstack-orca:poteto-mode 読取専用。導入版内だけで調査手順と未登録作業場所の条件を確認。Item 操作、委譲、変更は禁止。'
+```
+
+### Claude Code の実 Item
+
+実機のテスト用リポジトリは毎回新規に作成した。依頼はローカルでの修正とテストまで。本人の判断を試験用に求めず、両 Gate を明示的にオフにした。README の試作 Gate ありの例とは条件が異なる。
+
+|版|操作と証拠|判定|
+|---|---|---|
+|0.1.1|Item 106。未登録 path の予約後、selector_not_found で起動せず。副作用なしを確認し、別の予約で専用 Home の current から実行。予約 2 件、実 Worker 1 件。修正前の失敗を Home で再現し、差分とテストを再確認。v11 done。|復旧と修正は合格。初回の起動失敗を 0.1.2 で是正。|
+|0.1.1|Item 107。修正後の検索結果の初出順と、既出判定の線形探索による計算量を調査。Investigation を選択。予約なし、リンクなし、対象 SHA 不変、v5 done。|委譲しない判断と報告を確認。|
+|0.1.2|Item 108。予約前に一覧の取得範囲、管理者と対象を確認し、未登録の別リポジトリ aae162e に対し許可された current を選択。予約 1 件、初回起動成功、実 Worker 1 件、v10 done。|同じ製品での修正と再検証に合格。調整役も差分、SHA、テスト、vet、diff --check を照合。|
+
+両修正で `TestSearch` は変更前に `got [beta beta alpha beta]` で失敗し、変更後に成功した。search.go の SHA-256 は `7e39bd857502f918b3814267c5211702bfcd89575bf5c57b6110d70177d7ae30` から `9e9a29f7b4f709f8eecc523f6c50b488df97c56b428114faa78188d1f51373dc` に変化した。go.mod と search_test.go に差分なし。別コピーで日本語の重複、空クエリ、入力不変も確認した。テスト対象は小さな検索関数で、異なる一致行が多いと既出判定が二次時間になる。
+
+`python3 verification/check-search.py ITEM 対象ディレクトリ 版 予約数` は実 Item とリンクした Run を読み、単一担当、worker.md の先頭指示、修正対象、記録された版を検査し、テストと vet を再実行する。テスト用の Item とディレクトリが残っている場合だけ使える。同じ Run に別の Item の仕事もあるため、Item の dispatch が指す task ID で照合する。
+
+### 模擬試験と残る確認
+
+- `verification/bridge-cli.sh "$ROOT"` は導入版のコマンドにローカルの模擬 Item を接続する。同じ版からの同時予約は一方だけ成功し、再送を拒否して一度だけ完了した。
+- pkg/bridge の Go 試験で両 Gate の全組み合わせ、開始時設定の固定、提示順、差戻しと旧版拒否、試作変更時の後続失効、本人操作、待機解除の重複、停止中の通知拒否を確認した。実際の本人回答や実 PR は使っていない。
+- 本人 Gate の差戻し・再提示・承認、本人操作、待機イベントによる自動復帰、停止後の本人解除、中断して起動結果が不明な場合の復旧は実機未確認。失敗・中止の終了処理も実機未確認。両 Gate オフでの成功はこれらを証明しない。
+- Cursor 専用の control-cli と deslop は利用できなかった。実 CLI、差分、go test、go vet で検証した。別ベンダーによる監査や Cursor 固有機能を実行したとは判定しない。

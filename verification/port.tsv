@@ -4,3 +4,5 @@ ts	phase	decision	why	evidence	result
 2026-12-13T17:25:30Z	bridge	Item の版で操作を予約する	別のジョブ管理と再試行判断を取り除く	plugins/pstack-orca/bridge_test.go	Go 試験成功、実 Item 未確認
 2026-12-13T17:28:15Z	layout	両コマンドを cmd と pkg に分離	配布先だけでビルドするためプラグインに go.mod を置く	plugins/pstack-orca/pkg/bridge/bridge_test.go	移動前後の試験成功
 2026-12-13T17:31:56Z	launch	予約前に対象と管理者を確認する	未登録パスを渡すと Worker が起動しなかった	plugins/pstack-orca/orca.md	0.1.1 で未実行確認後 current で復旧、0.1.2 に反映
+2026-12-13T17:35:16Z	live	隔離した公式導入、CLI 呼出、Home の絶対パス利用を分ける	隔離設定では未認証で Home には個別の起動引数がない	verification/marketplace.md	0.1.2 は実 Home で予約と起動が各一回、本人 Gate は未検証
+2026-12-13T17:35:16Z	check	Item の dispatch が指す task を確認する	同じ Run には旧版の別 Item も含まれる	verification/check-search.py	106 と 108 の版別検査が成功

@@ -1,5 +1,7 @@
 # 受け入れ計画
 
+> 旧版の記録です。以下のコマンドは db78e0f の checkout 用です。現行版は[配布版の検証](marketplace.md)を参照してください。
+
 基準は b1d3b45 の docs/requirements.md。リポジトリには要件だけがある。従来案の未追跡ファイルは使わない。
 
 1. 受付、実行、復帰を別プロセスから再現する。Project Bot の記憶だけに頼る案では、再送と中断を区別できない。Item 単位のイベントと現在値を同時保存する案を採る。
@@ -28,6 +30,6 @@
 `ca2fd06` の追跡対象を基準にする。旧版の通常試験、中断、設定、失敗を隔離コピーで実行し、同じ試験の起動先を Go の実行ファイルに切り替えて比較する。旧版の実行環境は移行時の比較に限る。
 
 - `go test -count=1 ./...` は CLI をビルドし、別プロセスから起動する。`PSTACK_ORCA_TEST_BIN` に絶対パスを設定すれば導入済みバイナリを使う。実機の Orca に接続しない。
-- [状態と競合](e2e_test.go)、[Gate と待機](gate_test.go)、[子プロセスの中断](interrupt_test.go)、[旧記録と検証補助](live_test.go) を確認する。旧記録は ca2fd06 に合成の start を渡した [JSON](testdata/legacy.json) で、実際の回答を含まない。
+- [状態と競合](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/e2e_test.go)、[Gate と待機](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/gate_test.go)、[子プロセスの中断](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/interrupt_test.go)、[旧記録と検証補助](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/live_test.go) を確認する。旧記録は ca2fd06 に合成の start を渡した [JSON](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/testdata/legacy.json) で、実際の回答を含まない。
 - `go run ./verification local-request` はローカルの bare Git に対する変更依頼文と差分を生成し、版と作業場所を出力する。ホスト上の PR は作成しない。
-- 実機は [Project Bot 用手順](live.md) を使う。実機の記録と模擬試験の結果を区別する。
+- 実機は [Project Bot 用手順](https://github.com/ishii1648/pstack-orca/blob/db78e0f/verification/live.md) を使う。実機の記録と模擬試験の結果を区別する。
