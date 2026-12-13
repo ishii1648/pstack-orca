@@ -1,87 +1,71 @@
 # pstack-orca
 
-## Codex
+## 前提条件
 
-### 前提条件
+- ローカルの Orca に、使う製品の既存 Bot、Orca CLI、ログイン済みの Claude Code または Codex CLI を用意し、Orca の PATH に `$HOME/.local/bin` を含めます。
+- main の開発版 0.3.0 は導入時に Git と Go 1.22 以上が必要です。[公開版 0.2.0](https://github.com/ishii1648/pstack-orca/releases/tag/v0.2.0) の CLI は `create` に対応していません。
 
-Apple シリコン搭載の Mac に、Codex で動く既存の Orca Bot、Orca CLI、ログイン済みの Codex CLI、Git を用意します。対象はローカルの Git リポジトリです。
+## インストール
 
-### インストール
+### CLI
 
 Orca と同じユーザーで実行します。
 
 ```sh
-codex plugin marketplace add ishii1648/pstack-orca
-codex plugin add pstack-orca@pstack-orca
-codex plugin list --marketplace pstack-orca --json
 (
   set -eu
-  cd "$(mktemp -d)"
-  url=https://github.com/ishii1648/pstack-orca/releases/download/v0.2.0
-  file=pstack-orca-darwin-arm64
-  curl -fsSLO "$url/$file"
-  curl -fsSLO "$url/$file.sha256"
-  shasum -a 256 -c "$file.sha256"
+  src="$(mktemp -d)"
+  git clone --depth 1 --branch main https://github.com/ishii1648/pstack-orca.git "$src"
+  go -C "$src" build -o "$src/pstack-orca" ./cmd/pstack-orca
+  test "$("$src/pstack-orca" version)" = 0.3.0
   mkdir -p "$HOME/.local/bin"
-  install -m 755 "$file" "$HOME/.local/bin/pstack-orca"
-  "$HOME/.local/bin/pstack-orca" version
+  install -m 755 "$src/pstack-orca" "$HOME/.local/bin/pstack-orca"
 )
 ```
 
-`pstack-orca@pstack-orca` が `enabled: true` で、バイナリと同じ版か確認します。
+### プラグイン
 
-### 使い方
+使う製品の手順を実行し、一覧で `pstack-orca@pstack-orca` が有効で CLI と同じ 0.3.0 か確認します。
 
-1. 既存 Bot の新しい Home チャットで依頼します。
-
-   > $setup-project-bot ~/src/shop 用に Shop という Codex の Project Bot を作成し、初期設定まで行って。
-
-2. 作成カードの名前と実行環境を確認し、本人が **Create bot** を選びます。作成後に設定が続かない場合は、元の Home で「作成したので初期設定を続けて」と伝えます。
-3. 設定完了後、Shop の新しい Home チャットで依頼します。
-
-   > $poteto-mode 検索結果の重複を直して。ローカルでの修正とテストを許可します。試作 Gate あり、PR Open Gate なし。PR は作らないで。
-
-Gate では対象版を確認し、「試作を承認」「本成果物を承認」の該当する方か「差し戻す」を選びます。
-
-## Claude Code
-
-### 前提条件
-
-Apple シリコン搭載の Mac に、Claude Code で動く既存の Orca Bot、Orca CLI、ログイン済みの Claude Code CLI、Git を用意します。対象はローカルの Git リポジトリです。
-
-### インストール
-
-Orca と同じユーザーで実行します。
+#### Claude Code
 
 ```sh
 claude plugin marketplace add ishii1648/pstack-orca
 claude plugin install pstack-orca@pstack-orca
 claude plugin list --json
-(
-  set -eu
-  cd "$(mktemp -d)"
-  url=https://github.com/ishii1648/pstack-orca/releases/download/v0.2.0
-  file=pstack-orca-darwin-arm64
-  curl -fsSLO "$url/$file"
-  curl -fsSLO "$url/$file.sha256"
-  shasum -a 256 -c "$file.sha256"
-  mkdir -p "$HOME/.local/bin"
-  install -m 755 "$file" "$HOME/.local/bin/pstack-orca"
-  "$HOME/.local/bin/pstack-orca" version
-)
 ```
 
-`pstack-orca@pstack-orca` が `enabled: true` で、バイナリと同じ版か確認します。
+#### Codex
 
-### 使い方
+```sh
+codex plugin marketplace add ishii1648/pstack-orca --ref main
+codex plugin add pstack-orca@pstack-orca
+codex plugin list --marketplace pstack-orca --json
+```
 
-1. 既存 Bot の新しい Home チャットで依頼します。
+## 使い方
 
-   > /pstack-orca:setup-project-bot ~/src/shop 用に Shop という Claude Code の Project Bot を作成し、初期設定まで行って。
+| 操作 | Claude Code | Codex |
+| --- | --- | --- |
+| Bot 作成 | `/pstack-orca:setup-project-bot` | `$setup-project-bot` |
+| タスク依頼 | `/pstack-orca:poteto-mode` | `$poteto-mode` |
 
-2. 作成カードの名前と実行環境を確認し、本人が **Create bot** を選びます。作成後に設定が続かない場合は、元の Home で「作成したので初期設定を続けて」と伝えます。
-3. 設定完了後、Shop の新しい Home チャットで依頼します。
+### Project Bot を作る
 
-   > /pstack-orca:poteto-mode 検索結果の重複を直して。ローカルでの修正とテストを許可します。試作 Gate あり、PR Open Gate なし。PR は作らないで。
+既存 Bot の新しい Home で次のコマンドを実行します。Skill を使う場合は `pstack-orca create` を表の「Bot 作成」に置き換えます。通常のシェルからは作成できません。
 
-Gate では対象版を確認し、「試作を承認」「本成果物を承認」の該当する方か「差し戻す」を選びます。
+```text
+pstack-orca create --name Shop --repo ~/src/shop --agent claude
+```
+
+名前、Git ルートの絶対パス（`~/` も可）、Home と同じ製品（`claude` または `codex`）を空白なしで各1回指定します。
+
+本人がカードで **Create bot** を選ぶと、自動で初期設定まで進みます。約1分の待機が終わった場合や中断時は、カード確定後に同じ Home で同じコマンドを再実行します。
+
+### タスクを依頼する
+
+`configured` が返ったら、作成した Bot の新しい Home で表の「タスク依頼」に続けて依頼文を入力します。
+
+> 検索結果の重複を直して。ローカルでの修正とテストを許可します。PR は作らないで。
+
+既定の試作 Gate では対象版を確認し、「試作を承認」または「差し戻す」を選びます。

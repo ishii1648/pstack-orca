@@ -14,13 +14,14 @@ import (
 )
 
 type proposal struct {
+	Caller  botID
 	Project project
 	Before  []botID
 	Token   string
 	Offered bool
 }
 
-func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, apply string) (string, error) {
+func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, apply string, origin botID) (string, error) {
 	if err := directory(root, true, true); err != nil {
 		return "", err
 	}
@@ -28,14 +29,16 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	data, err := regular(file)
 	var r proposal
 	if err == nil {
-		if json.Unmarshal([]byte(data), &r) != nil || r.Project != p || len(r.Token) != 32 || len(r.Before) == 0 {
+		if json.Unmarshal([]byte(data), &r) != nil || r.Caller != origin || r.Project != p || len(r.Token) != 32 || len(r.Before) == 0 {
 			return "", errors.New("conflicting or damaged proposal")
 		}
 		if !r.Offered && match.ID == "" {
 			return "", errors.New("offer outcome unknown; inspect the original chat, do not resend")
 		}
 		if match.ID == "" {
-			fmt.Println(`{"status":"awaiting_create","action":"Create bot"}`)
+			if origin == "" {
+				fmt.Println(`{"status":"awaiting_create","action":"Create bot"}`)
+			}
 			return "", nil
 		}
 		if slices.Contains(r.Before, match.ID) {
@@ -63,6 +66,7 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	}
 	r.Token = fmt.Sprintf("%x", nonce)
 	r.Project = p
+	r.Caller = origin
 	purpose := fmt.Sprintf("Project Bot として %s の依頼を扱う。本人が許可するまで読み取りと報告のみ。setup=%s", p.Repo, r.Token)
 	does := "初期設定後は既存制約と許可の範囲で Project Bot 自身が poteto-mode を実行する。Gate は管理区間の設定に従う。"
 	if len(utf16.Encode([]rune(purpose))) > 1000 || len(utf16.Encode([]rune(does))) > 500 {
@@ -103,6 +107,8 @@ func (p project) offer(root string, bots map[botID]rosterBot, match rosterBot, a
 	if err = os.Rename(tmp.Name(), file); err != nil {
 		return "", err
 	}
-	fmt.Println(`{"status":"offered","action":"Create bot"}`)
+	if origin == "" {
+		fmt.Println(`{"status":"offered","action":"Create bot"}`)
+	}
 	return "", nil
 }

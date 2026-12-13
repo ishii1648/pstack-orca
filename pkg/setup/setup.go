@@ -263,32 +263,26 @@ func Run(args []string) error {
 	if issues := errors.Join(err, p.dependencies()); issues != nil {
 		return issues
 	}
-	var match rosterBot
-	for _, b := range bots {
-		if !strings.EqualFold(b.Name, p.Bot.Name) {
-			continue
-		}
-		if match.ID != "" || b.Name != p.Bot.Name || b.Server != nil || b.Paused || b.Agent != p.Agent {
-			return errors.New("ambiguous, remote, paused or different-agent Bot")
-		}
-		match = b
+	match, err := p.match(bots)
+	if err != nil {
+		return err
 	}
 	root := filepath.Join(home, ".pstack-orca")
 	if *fresh {
-		token, err := p.offer(root, bots, match, apply)
+		token, err := p.offer(root, bots, match, apply, "")
 		if err != nil || match.ID == "" {
 			return err
 		}
 		p.Bot.ID = match.ID
-		return p.install(home, root, apply, token, false)
+		return p.install(home, root, apply, token, false, false)
 	}
 	if match.ID != p.Bot.ID {
 		return errors.New("Bot name and ID mismatch")
 	}
-	return p.install(home, root, apply, "", doctor)
+	return p.install(home, root, apply, "", doctor, false)
 }
 
-func (p project) install(home, root, apply, token string, doctor bool) error {
+func (p project) install(home, root, apply, token string, doctor, create bool) error {
 	p.State = filepath.Join(root, string(p.Bot.ID))
 	path, err := p.Bot.soul(home)
 	if err != nil {
@@ -307,6 +301,9 @@ func (p project) install(home, root, apply, token string, doctor bool) error {
 	old, err := regular(path)
 	if err != nil {
 		return err
+	}
+	if create && (token == "" || doctor || apply != "") {
+		return errors.New("invalid creation context")
 	}
 	if token != "" && !strings.Contains(old, token) {
 		return errors.New("created Bot does not match proposal")
@@ -327,7 +324,7 @@ func (p project) install(home, root, apply, token string, doctor bool) error {
 			return errors.New("proposal already initialized with different settings")
 		}
 	}
-	if !doctor && apply == "" && old != next {
+	if !doctor && !create && apply == "" && old != next {
 		status := "review"
 		if token != "" {
 			status = "created"
@@ -357,6 +354,12 @@ func (p project) install(home, root, apply, token string, doctor bool) error {
 	if !doctor && old != next {
 		if err := p.replace(home, path, old, next); err != nil {
 			return err
+		}
+	}
+	if create {
+		actual, err := regular(path)
+		if err != nil || actual != next {
+			return errors.New("could not verify created Bot configuration")
 		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{"status": "configured", "config": p})
@@ -395,4 +398,18 @@ func (p project) replace(home, path, old, next string) error {
 		return errors.New("Bot or SOUL.md changed during setup")
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+func (p project) match(bots map[botID]rosterBot) (rosterBot, error) {
+	var match rosterBot
+	for _, b := range bots {
+		if !strings.EqualFold(b.Name, p.Bot.Name) {
+			continue
+		}
+		if match.ID != "" || b.Name != p.Bot.Name || b.Server != nil || b.Paused || b.Agent != p.Agent {
+			return rosterBot{}, errors.New("ambiguous, remote, paused or different-agent Bot")
+		}
+		match = b
+	}
+	return match, nil
 }

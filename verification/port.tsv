@@ -7,3 +7,4 @@ ts	phase	decision	why	evidence	result
 2026-12-13T17:35:16Z	live	隔離した公式導入、CLI 呼出、Home の絶対パス利用を分ける	隔離設定では未認証で Home には個別の起動引数がない	verification/marketplace.md	0.1.2 は実 Home で予約と起動が各一回、本人 Gate は未検証
 2026-12-13T17:35:16Z	check	Item の dispatch が指す task を確認する	同じ Run には旧版の別 Item も含まれる	verification/check-search.py	106 と 108 の版別検査が成功
 2026-12-13T17:41:44Z	release	両 Skill を同梱しバイナリに init、doctor、bridge を集約	旧 Skill と利用時のビルドを不要にする	verification/marketplace.md	0.2.0 通常公開、自動添付と実取得に成功。本人による新規作成は未試験
+2026-12-13T17:50:03Z	create	固定引数の create に新規設定を集約し、共通 README から案内する	本人カードを維持し、自然文での補完や再送時の重複を防ぐ	verification/create_test.go	模擬の中断復帰、再送、別 Home 拒否、既存 Bot 保護に合格
