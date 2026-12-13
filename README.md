@@ -45,26 +45,36 @@ codex plugin list --marketplace pstack-orca --json
 
 ## 使い方
 
-### Bot を作る
+新規作成はローカルの既存 Bot の Home で実行します。カードの内容を確認して **Create bot** を選び、以後は作成先の Home でやり取りします。
 
-ローカルの既存 Bot の Home で次のコマンドを実行します。Claude Code は `/pstack-orca:create-bot`、Codex は `$create-bot` に同じ引数を渡しても作成できます。
+| 操作 | Claude Code | Codex |
+| --- | --- | --- |
+| 作成（`pstack-orca create` と同じ引数） | `/pstack-orca:create-bot` | `$create-bot` |
+| 直接依頼 | `/pstack-orca:poteto-mode` | `$poteto-mode` |
+
+`--repo` は Git ルート、`--task-file` は依頼本文の UTF-8 ファイルです。どちらも絶対パスで指定します。新規作成ごとに別の ID と名前を使います。再送時は ID・引数・本文を変えず、結果不明時は元のカードと作成先を確認します。
+
+### Project
+
+同じリポジトリで文脈を引き継ぐ場合に使います。初回依頼は任意です。
 
 ```text
-pstack-orca create --request shop-01 --mode standalone --name Shop01 --repo /src/shop --task-file /src/task.txt
+pstack-orca create --request shop-01 --mode project --name Shop --repo /src/shop
 ```
 
-対象の Git ルートと初回依頼を書いた UTF-8 ファイルを絶対パスで指定します。新しい依頼には新しい ID と Bot 名を使い、再送時は引数と本文を変えません。
+この例では確定後に依頼を待ちます。`--task-file` を付けると初回依頼が自動で始まります。次の依頼や既存 Bot への依頼は、その Home で表の「直接依頼」に続けて入力します。
 
-- `project` は継続利用し、初回依頼がなければ `--task-file` を省略できます。
-- `standalone` は1依頼専用で初回依頼が必須です。完了後は履歴を残してアーカイブ候補とします。
+> 検索結果の重複を直して。ローカルでの修正とテストを許可します。PR は作らないで。
 
-カードを確認して **Create bot** を選びます。初回依頼があれば作成先の Home で自動的に開始し、以後の確認と続報もそこで扱います。中断時は同じコマンドで状態を確認してください。結果不明のときは新しい ID で再送しないでください。
+### Standalone
 
-### タスクを依頼する
+1依頼専用の Bot を作ります。初回依頼は必須です。
 
-既存の Orca Bot の新しい Home で、Claude Code は `/pstack-orca:poteto-mode`、Codex は `$poteto-mode` に続けて依頼します。
+```text
+pstack-orca create --request search-01 --mode standalone --name Search01 --repo /src/shop --task-file /src/task.txt
+```
 
-> ~/src/shop の検索結果の重複を直して。ローカルでの修正とテストを許可します。PR は作らないで。
+確定後、作成先で再入力や続行指示なしに最初の Human Gate または完了まで進みます。完了後は履歴を残してアーカイブ候補とします。
 
 ### Human Gate の選び方
 

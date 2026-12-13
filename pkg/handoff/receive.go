@@ -33,7 +33,7 @@ func (d delivery) lookup(title, description string) (int, error) {
 			if i.Title != title {
 				continue
 			}
-			if number != 0 || i.Number <= 0 || i.Owner.BotID != d.Target || i.Chat.Kind != "home" || i.Description != description || i.Status != "in-progress" {
+			if number != 0 || i.Number <= 0 || i.Owner.BotID != d.Target || i.Chat.Kind != "home" || i.Description != description || i.Status != "in_progress" {
 				return 0, conflict
 			}
 			number = i.Number

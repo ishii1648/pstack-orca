@@ -16,7 +16,8 @@ def mock():
     h = Path(os.environ["HOME"])
     assert (h / "fixture").exists()
     args = sys.argv[1:]
-    assert args[-3:] == ["--environment", "local", "--json"]
+    if args[1:3] not in (["item","show"],["item","set"]):
+        assert args[-3:] == ["--environment", "local", "--json"]
     def value(flag):
         return args[args.index(flag)+1]
     bots = read(h/"bots")
@@ -29,12 +30,26 @@ def mock():
         result = {"offered": True}
     elif args[:3] == ["bot","item","add"]:
         assert current != "source"
+        assert value("--status")=="in-progress"
         items = read(h/"items")
         items.append(dict(number=len(items)+1, title=value("--title"), description=value("--description"),
-                          owner={"botId":current},chat={"kind":"home"},status=value("--status"),version=1))
+                          owner={"botId":current},chat={"kind":"home"},status="in_progress",version=1))
         write(h/"items",items)
         result={"item":items[-1]}
+    elif args[:3] in (["bot","item","show"],["bot","item","set"]):
+        items=read(h/"items")
+        item,=[i for i in items if i["number"]==int(args[3]) and i["owner"]["botId"]==current]
+        if args[2]=="set":
+            assert item["version"]==int(value("--expected-version"))
+            item["description"]=value("--description")
+            item["version"]+=1
+            if "--status" in args:
+                item["status"]=value("--status")
+            write(h/"items",items)
+        result={"item":item,"events":[]}
     elif args[:3] == ["bot","item","list"]:
+        if os.getenv("DROP")=="receipt":
+            sys.exit(1)
         result={"botId":current,"items":[i for i in read(h/"items") if i["owner"]["botId"]==current]}
     else:
         raise AssertionError(args)
@@ -73,7 +88,7 @@ def verify(h, binary, plugin):
         r=subprocess.run([binary,*args],env=env,capture_output=True,text=True)
         assert r.returncode==(2 if fail else 0),(args,r.stdout,r.stderr)
         if not fail:
-            return json.loads(r.stdout)
+            return json.loads(r.stdout.split("\n\npstack-orca/v1 ")[-1])
     def create(key, mode):
         return ["create","--mode",mode,"--request",key,"--name",key,"--repo",str(h/"shop")]
     task="  read only\n'--mode project' $(echo unsafe)\n\n"
@@ -118,7 +133,23 @@ def verify(h, binary, plugin):
         assert got["status"]=="received" and got["task"]==task and got["target"]==owner
         assert run(*args)["item"]==index
     assert len(read(h/"offers"))==4 and len(read(h/"items"))==3
-    print("fixture: no task before confirmation, three exact destination receipts, no duplicates")
+    run(*create("Lost","standalone"),"--task",task)
+    owner,_=accept(h,4)
+    run("receive","--request","Lost",current=owner,drop="receipt",fail=True)
+    assert len(read(h/"items"))==4
+    got=run("receive","--request","Lost",current=owner)
+    assert got["item"]==4 and got["task"]==task and len(read(h/"items"))==4
+    run("bridge","4","1","start","off","off","read only","no PR",current=owner)
+    assert run("receive","--request","Lost",current=owner)["status"]=="already_received"
+    run("bridge","4","2","finish","report",current=owner)
+    assert read(h/"items")[-1]["status"]=="done"
+    assert len(read(h/"items"))==4
+    cancelled=create("Cancelled","standalone")+["--task",task]
+    run(*cancelled)
+    assert run(*cancelled)["status"]=="unconfirmed"
+    run("receive","--request","Cancelled",current=owner,fail=True)
+    assert len(read(h/"items"))==4 and len(read(h/"offers"))==6
+    print("fixture: no task before confirmation, four exact destination receipts, no duplicates")
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as tmp:

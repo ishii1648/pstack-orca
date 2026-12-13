@@ -9,7 +9,7 @@ import (
 func TestBridge(t *testing.T) {
 	for _, proto := range []bool{false, true} {
 		for _, pr := range []bool{false, true} {
-			i := item{Number: 1, Version: 3, Description: "request", Status: "in-progress"}
+			i := item{Number: 1, Version: 3, Description: "request", Status: "in_progress"}
 			var events []event
 			step := func(ok bool, op string, args ...string) {
 				t.Helper()
@@ -120,7 +120,7 @@ func boolText(v bool) string {
 }
 
 func TestWakeAndPermission(t *testing.T) {
-	i := item{Number: 1, Status: "in-progress"}
+	i := item{Number: 1, Status: "in_progress"}
 	q := event{ID: "auth", Actor: actor{"bot"}}
 	q.Data.Ask.Context = "access"
 	events := []event{q, {ID: "granted", Actor: actor{"owner"}, Data: data{Answers: "auth", Text: "実施済み"}}}
@@ -139,7 +139,7 @@ func TestWakeAndPermission(t *testing.T) {
 			i.Description = d
 		}
 	}
-	j := item{Status: "in-progress"}
+	j := item{Status: "in_progress"}
 	for _, c := range []string{"start off off", "wait job", "wake job evidence", "claim edit"} {
 		d, e := transition(j, nil, strings.Fields(c))
 		if e != nil {
