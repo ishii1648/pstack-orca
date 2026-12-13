@@ -1,0 +1,39 @@
+name: Publish macOS arm64 binary
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency: release-assets-${{ github.event.release.id }}
+
+jobs:
+  macos-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Build and checksum
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+          CGO_ENABLED: '0'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          go build -trimpath -o pstack-orca-darwin-arm64 ./cmd/pstack-orca
+          sha256sum pstack-orca-darwin-arm64 > pstack-orca-darwin-arm64.sha256
+      - name: Attach both assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$TAG" \
+            pstack-orca-darwin-arm64 pstack-orca-darwin-arm64.sha256
