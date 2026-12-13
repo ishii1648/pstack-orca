@@ -147,6 +147,13 @@ func Run(args []string) error {
 			self = b
 		}
 	}
+	shell := self.ID == "" && create
+	if shell {
+		self, err = shellOrigin(roster.Bots)
+		if err != nil {
+			return err
+		}
+	}
 	if self.ID == "" || (self.Agent != "claude" && self.Agent != "codex") {
 		return errors.New("run in an active local Orca Bot Home")
 	}
@@ -169,7 +176,7 @@ func Run(args []string) error {
 			}
 			raw, e := os.ReadFile(filepath.Join(root, entry.Name()))
 			var prior delivery
-			if e != nil || json.Unmarshal(raw, &prior) != nil || strings.EqualFold(prior.Request.Name, q.Name) {
+			if e != nil || json.Unmarshal(raw, &prior) != nil || strings.EqualFold(prior.Request.Name, q.Name) || (q.Mode == "project" && prior.Request.Mode == "project" && prior.Request.Repo == q.Repo) {
 				return conflict
 			}
 		}
@@ -189,21 +196,28 @@ func Run(args []string) error {
 		if len(utf16.Encode([]rune(d.purpose()))) > 1000 {
 			return usage
 		}
-		if e = save(path, d); e != nil {
-			return e
+		if shell {
+			return d.route(path, lock, self)
 		}
-		var res struct{ Offered bool }
-		if call(&res, "bot", "create", "--offer", "--name", q.Name, "--agent", d.Agent, "--purpose", d.purpose()) != nil || !res.Offered {
-			return uncertain
-		}
-		d.Phase = "offered"
-		if e = save(path, d); e != nil {
-			return e
-		}
-		return d.report("offered")
+		return d.offer(path)
 	}
 	if e != nil || json.Unmarshal(data, &d) != nil || d.Request.ID != q.ID || len(d.Token) != 32 || len(d.Before) == 0 || d.Agent != self.Agent {
 		return conflict
+	}
+	if args[0] == "offer" {
+		if d.Origin != self.ID || d.Phase != "routing" || validate(d.Request) != nil || !gitRoot(d.Request.Repo) {
+			return conflict
+		}
+		cli, err := os.Executable()
+		if err != nil || cli != d.CLI {
+			return conflict
+		}
+		for _, b := range roster.Bots {
+			if strings.EqualFold(b.Name, d.Request.Name) {
+				return conflict
+			}
+		}
+		return d.offer(path)
 	}
 	if create && (self.ID != d.Origin || q != d.Request) {
 		return conflict
@@ -246,7 +260,7 @@ func Run(args []string) error {
 }
 
 func (d delivery) report(status string) error {
-	result := map[string]any{"status": status, "request": d.Request.ID, "target": d.Target, "item": d.Item}
+	result := map[string]any{"status": status, "name": d.Request.Name, "request": d.Request.ID, "target": d.Target, "item": d.Item}
 	if status == "received" {
 		result["task"] = d.Request.Task
 		result["repo"] = d.Request.Repo

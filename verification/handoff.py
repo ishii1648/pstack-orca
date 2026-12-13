@@ -30,6 +30,18 @@ def mock():
     current = os.environ["CURRENT"]
     if args[:2] == ["bot", "list"]:
         result = {"bots": [dict(b, self=b["id"] == current) for b in bots]}
+    elif args[:2] == ["bot", "chats"]:
+        assert value("--bot") == "source"
+        result = {"bot": "Source", "chats": [
+            {"id": "other", "home": False},
+            {"id": "origin", "home": True, "homeOf": "owner", "closed": False},
+        ]}
+        if (h / "ambiguous").exists():
+            result["chats"].append(dict(result["chats"][1], id="second"))
+    elif args[:2] == ["agent", "send"]:
+        assert args[2] == "orca_session_id:origin"
+        write(h / "sends", read(h / "sends") + [args[3]])
+        result = {"accepted": True}
     elif args[:3] == ["bot", "create", "--offer"]:
         assert current == "source"
         write(
@@ -98,7 +110,7 @@ if Path(sys.argv[0]).name == "orca":
 def fixture(h):
     (h / "fixture").touch()
     write(h / "bots", [{"id": "source", "name": "Source", "agent": "claude"}])
-    for key in ["offers", "items"]:
+    for key in ["offers", "items", "sends"]:
         write(h / key, [])
     (h / "orca").write_text("#!/usr/bin/env python3\n" + Path(__file__).read_text())
     (h / "orca").chmod(0o700)
@@ -127,6 +139,7 @@ def verify(h, binary, plugin):
             PSTACK_ORCA_PLUGIN_ROOT=plugin,
             CURRENT=current,
             DROP=drop,
+            PSTACK_ORCA_BOT="source" if current=="shell" else "",
         )
 
     def run(*args, current="source", drop="", fail=False):
@@ -194,9 +207,13 @@ def verify(h, binary, plugin):
     assert run(*empty)["status"] == "confirmed" and len(read(h / "items")) == 1
     run(*create("Empty", "standalone"), "--task", task, fail=True)
     run(*create("First", "project"), fail=True)
+    subprocess.run(["git", "init", "-q", h / "second"], check=True)
     for index, mode in [(2, "project"), (3, "standalone")]:
         key = "Case" + str(index)
         args = create(key, mode) + ["--task", task]
+        if mode == "project":
+            run(*args, fail=True)  # existing Project for shop
+            args[args.index("--repo") + 1] = str(h / "second")
         run(*args, drop="create", fail=True)
         run(*args, fail=True)
         owner, _ = accept(h, index)
@@ -270,6 +287,51 @@ def verify(h, binary, plugin):
         run("receive", "--request", "Race", current=owner)["status"]
         == "already_received"
     )
+    repo = h / "demo"
+    subprocess.run(["git", "init", "-q", repo], check=True)
+    short = ["create", "--repo", str(repo)]
+    run(*short, fail=True)
+    run(*short, " ", fail=True)
+    run(*short, "--project", "--project", fail=True)
+    run(*short, task, current="no-selection", fail=True)
+    (h / "ambiguous").touch()
+    run(*short, task, current="shell", fail=True)
+    (h / "ambiguous").unlink()
+    assert not read(h / "sends")
+    sent = run(*short, task, current="shell")
+    key = sent["request"]
+    assert sent["status"] == "sent_to_home" and len(read(h / "offers")) == 7
+    run(*short, task, current="shell", fail=True)
+    (prompt,) = read(h / "sends")
+    assert task not in prompt and prompt.endswith(" offer --request " + key)
+    run("offer", "--request", key, current=owner, fail=True)
+    assert run("offer", "--request", key)["status"] == "offered"
+    run("offer", "--request", key, fail=True)
+    assert run(*short, task, current="shell")["status"] == "unconfirmed"
+    owner, _ = accept(h, 7)
+    assert run("receive", "--request", key, current=owner)["task"] == task
+    assert run(*short, task, current="shell")["status"] == "accepted"
+    run(*short, task, "--request", "another", current="shell", drop="send", fail=True)
+    run(*short, task, "--request", "another", current="shell", fail=True)
+    assert len(read(h / "sends")) == 2
+    assert run("offer", "--request", "another")["status"] == "offered"
+    race([*short, "--project"], "source", "offered")
+    assert read(h / "offers")[9]["name"] == "demo"
+    assert "receive" not in read(h / "offers")[9]["purpose"]
+    accept(h, 9)
+    assert run(*short, "--project")["status"] == "confirmed"
+    run(*short, "--project", task, fail=True)
+    other = h / "other" / "demo"
+    subprocess.run(["git", "init", "-q", other], check=True)
+    run("create", "--project", "--repo", str(other), fail=True)
+    first_task = ["create", "--project", task, "--repo", str(h / "third")]
+    subprocess.run(["git", "init", "-q", h / "third"], check=True)
+    key = run(*first_task)["request"]
+    owner, _ = accept(h, 10)
+    assert run("receive", "--request", key, current=owner)["task"] == task
+    assert run(*first_task)["status"] == "accepted"
+    assert len(read(h / "items")) == 7 and len(read(h / "offers")) == 11
+    print("fixture: shell routing, ambiguity, lost send, short Project and Standalone")
     print(
         "fixture: no task before confirmation, five exact destination receipts, concurrent replay safe"
     )

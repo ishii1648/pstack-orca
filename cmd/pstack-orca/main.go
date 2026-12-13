@@ -15,7 +15,7 @@ func run(args []string) error {
 		case "version":
 			fmt.Println(handoff.Version)
 			return nil
-		case "create", "receive":
+		case "create", "offer", "receive":
 			return handoff.Run(args)
 		case "bridge":
 			return bridge.Run(args[1:])

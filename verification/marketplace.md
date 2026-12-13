@@ -15,6 +15,13 @@
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用にオーナーの回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 
+## 0.7.0 開発版の短縮作成
+
+- 通常シェルではローカルで停止していない Claude Code / Codex の Bot が1件ならその Bot、複数なら `PSTACK_ORCA_BOT` で明示した ID を使う。開いているオーナーの Home が一意な場合に限り、本文を含まないカード提示コマンドを送る。送信前に要求を保存し、応答を失った場合は再送しない。既存の Home から直接呼ぶ場合はその Bot を使う。
+- 実 Orca ではセッション環境を外したシェルで一覧と Home の ID を読んだ。ローカル候補7件で選択なしの場合は、一覧取得だけを許可した実 CLI が ID 指定を求めて停止した。実 Home への送信、カード提示、作成は今回未実施。
+- Claude Code 2.1.346 の `--plugin-dir` で共通 Skill を読み、隔離した Git リポジトリで `/pstack-orca:create-bot "注文数を調べて報告するだけ"` と `/pstack-orca:create-bot --project` を別々に実行した。実 CLI と模擬 Orca で各1件の offered、前者の本文一致と後者の本文なし・リポジトリ名を確認した。Codex 実機は未検証。
+- Go と `verification/handoff.py` でサブディレクトリ、Home 除外、同名別リポジトリ、Project の初回あり・なし、同文の別 ID、複数 Bot・複数 Home、並行実行と応答喪失を検査。模擬の送信受理（sent_to_home）、作成元のカード提示（offered）、確定後の Bot 照合、作成先の受領を個別に確認した。以下の 0.6.0 実機記録は短縮作成の実証には含めない。
+
 ## 0.6.0 開発版の確認（要件 24d3ab3）
 
 ### 再現と判定
