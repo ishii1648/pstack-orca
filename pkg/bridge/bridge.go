@@ -231,7 +231,14 @@ func Run(args []string) error {
 	if json.Unmarshal(raw, &view) != nil || !view.OK || view.Result.Item.Number != n || strconv.Itoa(view.Result.Item.Version) != args[1] {
 		return rejected
 	}
-	next, err := transition(view.Result.Item, view.Result.Events, args[2:])
+	ops := args[2:]
+	if ops[0] == "start" && !strings.Contains(view.Result.Item.Description, marker) {
+		ops, err = startArgs(ctx, ops)
+		if err != nil {
+			return err
+		}
+	}
+	next, err := transition(view.Result.Item, view.Result.Events, ops)
 	if err != nil {
 		return err
 	}

@@ -8,10 +8,10 @@
 
 ## 再検証
 
-- `verification/claude-install.sh 新しい絶対パス` で macOS arm64 の Claude Code を隔離し、公式導入、main からの CLI ビルド、版の一致、模擬 Bot の新規設定と再送、模擬 Item の競合処理を確認する。Go 1.22 以上を使い、Codex は PATH に含めない。公開済みバイナリの検証は b2767466 のスクリプトを参照。
-- 開発時はリポジトリ直下で `go test -count=1 ./...` を実行する。導入版での設定試験では PSTACK_ORCA_TEST_ROOT にプラグインの絶対パス、PSTACK_ORCA_TEST_BIN に実行ファイルの絶対パスを指定する。Bot 一覧、カード、作成通知、SOUL.md はテスト用データを使う。
+- `verification/claude-install.sh 新しい絶対パス` で macOS arm64 の Claude Code を隔離し、公式導入、main からの CLI ビルド、版の一致、模擬 Bot の既定値と再開、模擬 Item の競合処理を確認する。Go 1.22 以上を使い、Codex は PATH に含めない。公開済みバイナリの検証は b2767466 のスクリプトを参照。
+- 開発時はリポジトリ直下で `go test -count=1 ./...` を実行する。導入版では `verification/bridge-cli.sh 実行ファイルの絶対パス` を実行する。Bot 一覧、SOUL.md、Item はテスト用データを使う。
 - `verification/upstream.sh /path/to/cursor/plugins [導入先]` は d618077ddf2fa8e8f35e0616b18c8692677a4efb の pstack 0.15.51 を展開し、skills、agents、docs、README.md、MIT LICENSE の全内容と実行ビットを比較する。上流の実装差分はない。配布元のマニフェスト、ロゴ、Git 設定、別製品の自動化は対象外。
-- `skills/setup-task-bot/SKILL.md` が設定を担当し、同梱の `skills/poteto-mode/SKILL.md` を参照する。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Human Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
+- 既存の Orca Bot が `skills/poteto-mode/SKILL.md` を直接呼び出す。上流の自動起動設定を変更せずに呼び出す。`orca.md` はツール名、権限、Human Gate、Item 操作を適合させる。Claude Code の対応表は同梱の docs/harness/claude-code.md を使う。Agent 相当は同製品の Orca Worker に統一し、dispatch.md で本体の再起動を防ぐ。
 - `verification/search-fixture.sh /新規ディレクトリ` で試験用 Git リポジトリを作る。初回の `go test ./...` は重複で失敗する。実 Home から検索結果の重複修正を依頼し、担当、変更前後の出力、テスト不変、Item の版と完了報告を確認する。試験用にオーナーの回答を作らない。
 - 旧 event、local、wait-status と旧試験の再現は db78e0f の別 checkout を使う。進行中の旧記録を新形式へ自動変換しない。新規は Item の description とイベントを参照し、旧版の独自の仕事選択、試行数制限、進行台帳を使わない。
 

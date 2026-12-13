@@ -6,24 +6,19 @@ import (
 	"os"
 
 	"github.com/ishii1648/pstack-orca/pkg/bridge"
-	"github.com/ishii1648/pstack-orca/pkg/setup"
 )
 
 func run(args []string) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "version":
-			fmt.Println(setup.Version)
+			fmt.Println("0.4.0")
 			return nil
-		case "create":
-			return setup.Create(args[1:])
 		case "bridge":
 			return bridge.Run(args[1:])
-		case "init", "doctor":
-			return setup.Run(args)
 		}
 	}
-	return errors.New("usage: pstack-orca create|init|doctor|bridge|version")
+	return errors.New("usage: pstack-orca bridge|version")
 }
 
 func main() {

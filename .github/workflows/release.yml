@@ -21,6 +21,11 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - name: Check bridge and CLI
+        run: |
+          go test -count=1 ./...
+          go vet ./...
+          verification/bridge-cli.sh
       - name: Build and checksum
         env:
           GOOS: darwin

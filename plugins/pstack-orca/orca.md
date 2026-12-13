@@ -4,17 +4,17 @@
 
 ## 役割と互換性
 
-- Task Bot 自身が ROOT/pstack/skills/poteto-mode/SKILL.md を読み、依頼に合う playbooks の本文、原則、専門 Skill を読む。該当しない場合は figure-it-out。手順、選択理由、判断を変えた原則、設計、分解、検証と失敗対応を担当する。進捗は Item のみ。続報では同じ計画の未完了部分に戻る。
+- Orca Bot 自身が ROOT/pstack/skills/poteto-mode/SKILL.md を読み、依頼に合う playbooks の本文、原則、専門 Skill を読む。該当しない場合は figure-it-out。手順、選択理由、判断を変えた原則、設計、分解、検証と失敗対応を担当する。進捗は Item のみ。続報では同じ計画の未完了部分に戻る。
 - 全製品で専門 Skill は ROOT/pstack/skills/名前/SKILL.md の原文を読む。Claude Code は最初に ROOT/pstack/docs/harness/claude-code.md を全文読み、Worker にも渡す。Codex は利用可能なシェル、検索、計画ツールを使い、モデルを強制しない。Todo がなければ Item に手順を記す。Cursor の専用機能や異なるベンダーがなければ不足、影響、代替、未実施を記す。同じ対象を実際に検証できる同等操作だけを代替とする。必須工程が未検証なら成功にしない。
 - Task、Agent、poteto-agent、別の専門担当の起動はすべて同じ製品の Orca Worker に一元化する。Claude Code の Agent 用引数を Orca に渡さない。並行担当は互いの書込みを分離する。上流が委譲を選ばない調査は自分で行う。Worker の場合は本体を実行せず、先頭で指示された worker.md と担当指示だけに従う。
 - Home の権限で Item を扱えなければ、外部への操作を行わず、利用できない連携と影響を明示する。単独 CLI での読取検証を Home の完了としない。
 
 ## Item と操作の照合
 
-Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.3.1 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
+Home では PATH に pstack-orca がなければ `export PATH="$HOME/.local/bin:$PATH"`。各シェルで `pstack-orca version` が 0.4.0 と一致することを確認してから Item を操作する。不一致なら導入先を照合し、別版で操作しない。
 
 1. 一つの担当チャットで `orca bot item list --all --json` の終了分と全ページを調べ、依頼元、対象、既存リンクを照合する。新規だけ `orca bot item add --title TITLE --description REQUEST --done-means CONDITIONS --json`。不明なら作り直さない。追加依頼は同じ Item に記録する。
-2. 毎回 `orca bot item show N --json` でオーナーの指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。開始時のみ `start on off` の順に試作と PR を固定する。各値は個別指定、プロジェクト設定、未指定なら試作 on、PR off の順。初回以外は保存値に従う。
+2. 毎回 `orca bot item show N --json` でオーナーの指示、版 V、イベント、リンク、成果物を再確認する。以下の短縮表記はすべて `pstack-orca bridge N V 操作 引数...`。専用の記録を description 末尾に保持し、手編集しない。変更ごとに V を読み直す。新規開始時だけ `start auto auto` を使う。引数は試作、PR Open の順。依頼で明示された項目だけ on または off に置き換える。PR 作成の許可と Human Gate の指定を混同しない。auto は CLI が現在の Bot の SOUL.md を読み、pstack-orca.proto と pstack-orca.pr の値を適用する。未指定時は試作 on、PR off。曖昧な依頼、競合、旧設定や読み取りエラーは保留し、推測で上書きしない。Bot を作成せず、SOUL.md は読み取り専用とする。開始後は Item の Proto と PR に従い、再選択しない。
 3. 委譲するときは予約前に [作業場所の確認](#作業場所の確認) で LOCATION を確定する。外部操作や担当起動の直前に `claim KEY [proto] [pr]` を実行する。KEY は同じ作業と対象版に対して固定し、通知 ID や試行時刻で変えない。試作に依存する実装には proto、PR 承認後の操作には pr、両方に依存すれば両方を渡す。終了値 0 を今回受け取った場合だけ一度実行する。既存の予約、競合、応答喪失なら再送せず Item、実出力、提供元、Worker の状況を照合する。成否不明の間は起動しない。未実行または失敗を確認し上流が修正を選んだ場合だけ、理由と変更点を記録し別の操作として予約する。
 4. 委譲は `orca orchestration worker-start --item N --agent PRODUCT --worktree "$LOCATION" --keep-open --spec-file FILE --json`。PRODUCT は自分と同じ codex または claude。許可された作業場所と導入版の絶対パスを確認し、ROOT/dispatch.md を展開する。別ホストには同じ版の導入先を確認して渡す。Item に担当、dispatch、操作、対象版、成果、残件を記録する。稼働中の続報は `orca orchestration send --to dispatch:ID --delivery immediate --type handoff --subject TITLE --body TEXT`。終了後の修正は immediate を外し --item N を付ける。新旧 dispatch を対応づける。
 5. worker_done は対応する試行ごとに一度だけ処理する。遅着と重複は実行済みの証拠に突合する。差分、再現手順、実行ログ、対象版を自分で検証し、失敗なら上流の該当手順で原因、修正、同じ条件での再検証を記録する。担当に完了判断を委ねない。
